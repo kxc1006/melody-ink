@@ -1,0 +1,63 @@
+Melody Ink — instrument sound bank
+Adapted from Fluid (R3) SoundFont by Frank Wen.
+Source: FluidR3_GM.sf2 from Debian fluid-soundfont-gm 3.1-6
+https://deb.debian.org/debian/pool/main/f/fluid-soundfont/fluid-soundfont-gm_3.1-6_all.deb
+Original SF2 SHA-256: 74594e8f4250680adf590507a306655a299935343583256f3b722c48a1bc1cb0
+
+This bank includes selected mono or downmixed instrumental notes. They have
+been resampled, level matched, filtered, trimmed and loop adjusted for
+browser playback. No Debian packaging files are part of this bank.
+
+Fluid (R3) SoundFont
+
+Copyright (c) 2000-2002, 2008 Frank Wen <getfrank@gmail.com>
+
+I hereby release Fluid under the MIT license, as described in COPYING.
+
+
+Thanks to Toby Smithe for helping to get Fluid included in Ubuntu.
+
+This package, of course, is the original Release 3 of Fluid.
+
+
+Fluid was constructed in part from samples found in the public domain that I
+edited/cleaned/remixed/programmed and largely from recordings of my own and
+in conjunction with the people below who helped along the way:
+
+Suren M. Seron
+Scott Hanan
+Steve Aupperle
+Chris Gillman
+Alex Taubr
+Chris Prola
+Andrew Klenk
+Winfried Hubbe
+Dylan
+Tim
+Gort
+Uros Katic
+Ethan Winer (http://www.ethanwiner.com)
+
+Copyright (c) 2008 Toby Smithe
+MIT License
+
+Permission is hereby granted, free of charge, to any person
+obtaining a copy of this software and associated documentation
+files (the "Software"), to deal in the Software without
+restriction, including without limitation the rights to use,
+copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
