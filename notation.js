@@ -1,5 +1,6 @@
 // Staff positions are diatonic steps. Time is in sixteenths of a 4/4 bar.
 const Notation = (() => {
+  const localize = typeof tr === 'function' ? tr : zh => zh;
   const ink='#27231e', paper='#faf7ef', accent='#b44227';
   const spell = p => {
     const k = p % 12;
@@ -48,7 +49,7 @@ const Notation = (() => {
     const dx=(end-start)/16, sy=8.5, scale=Math.min(1,dx/18);
     const tops=tab?[24]:[42,121], spacing=tab?17:sy;
     const bottom=tops.at(-1)+(tab?strings.length-1:4)*spacing;
-    const parts=['<svg class="notation-bar" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+width+' '+h+'" width="'+width+'" height="'+h+'" data-start="'+start+'" data-end="'+end+'" role="img" aria-label="第 '+(index+1)+' 小节" fill="'+ink+'">'];
+    const parts=['<svg class="notation-bar" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+width+' '+h+'" width="'+width+'" height="'+h+'" data-start="'+start+'" data-end="'+end+'" role="img" aria-label="'+localize('第 '+(index+1)+' 小节','Bar '+(index+1))+'" fill="'+ink+'">'];
     const add=s=>parts.push(s);
     const path=(d,fill=ink,stroke='none',weight=1)=>add('<path d="'+d+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+weight+'"/>');
     const line=(x,y,a,b,w=1,c=ink)=>path('M'+x+' '+y+'L'+a+' '+b,'none',c,w);

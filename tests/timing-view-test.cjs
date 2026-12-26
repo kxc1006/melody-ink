@@ -22,6 +22,7 @@ function open(parts,range=null){
   };
   const bind=(id,fn)=>$(id).onclick=fn;
   const ctx={
+    tr:zh=>zh,
     song,track,range,allStarts,Quantize,chosen:()=>range,selected:0,rate:2,totalTime:duration(song),
     Music:{duration,run(s,args){plays.push(args);return ()=>{}}},
     $,bind,choose:bind,canEdit:()=>true,pulseHint:()=>null,copy:structuredClone,

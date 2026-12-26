@@ -1,9 +1,11 @@
 // A non-destructive, single-part reading view. Source beats are left untouched.
 const Sheet = (() => {
+  const localize = typeof tr === 'function' ? tr : zh => zh;
   const tunings={guitar:[64,59,55,50,45,40],bass:[43,38,33,28],five:[43,38,33,28,23]};
   const names=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
   const mod=n=>(n%12+12)%12;
-  const keys=['大调','小调'].flatMap(quality=>names.map(n=>n+quality));
+  const keys=quality=>quality.flatMap(suffix=>names.map(n=>n+suffix));
+  const zh=keys(['大调','小调']),en=keys([' major',' minor']);
   function degree(name,key){
     const [,root,type]=name.match(/^([A-G][b#]?)(.*)$/);
     const k=mod(names.indexOf(root)-key),minor=key>=12;
@@ -94,5 +96,5 @@ const Sheet = (() => {
     return {bars,shift,piano,crowded,chords,missing:fingers.filter(f=>!f).length,
       strings:tuning?.map(p=>names[p%12])||[],toScore:t=>mapTime(t,0),toTime:b=>mapTime(b,1)};
   }
-  return {keys,plan,degree};
+  return {get keys(){return localize(zh,en)},plan,degree};
 })();

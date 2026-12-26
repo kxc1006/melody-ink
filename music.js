@@ -1,5 +1,6 @@
 'use strict';
 const Music = (() => {
+  const localize = typeof tr === 'function' ? tr : zh => zh;
   let ctx, live, mixer, began = 0;
   const freqNote = (n, part) => n.p + (part.shift || 0) + (part.tone === 'bass' || part.tone === 'cello' ? -12 : 0);
   const volumeOf = part => Math.max(0, Math.min(1, part.volume ?? 1));
@@ -14,7 +15,7 @@ const Music = (() => {
       ctx = new Audio({latencyHint: 'interactive'});
     }
     if (ctx.state !== 'running') ctx.resume().catch(() => {
-      if (typeof notice === 'function') notice('请打开设备声音，再试一次');
+      if (typeof notice === 'function') notice(localize('请打开设备声音，再试一次','Turn on sound and try again.'));
     });
     return ctx;
   }
@@ -306,7 +307,7 @@ const Music = (() => {
     const {tracks, end, unit} = score(song);
     const rate = 44100, tail = .5;
     const frames = Math.ceil((end * unit + (tracks.length ? tail : 0)) * rate);
-    if (frames * 2 + 36 > 0xffffffff) throw new RangeError('WAV 超过 4 GB');
+    if (frames * 2 + 36 > 0xffffffff) throw new RangeError(localize('WAV 超过 4 GB','WAV exceeds 4 GB'));
     const header = new ArrayBuffer(44), view = new DataView(header);
     const str = (at, s) => [...s].forEach((ch, i) => view.setUint8(at + i, ch.charCodeAt(0)));
     const u32 = (at, v) => view.setUint32(at,v,true), u16 = (at, v) => view.setUint16(at,v,true);

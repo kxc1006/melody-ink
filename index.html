@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f3e9">
-<meta name="description" content="听着找音，跟着敲节奏。一个用手指写旋律的随身乐器。">
-<title>音迹 · Melody Ink</title>
+<meta name="description" content="Find notes by ear, tap the rhythm and turn your melody into a score." data-zh-content="听着找音，跟着敲节奏。一个用手指写旋律的随身乐器。">
+<title data-zh="音迹 · Melody Ink">Melody Ink</title>
 <link rel="icon" href="./mark.svg">
 <link rel="preload" href="./fonts/BebasNeue_400Regular.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="./paper.css">
@@ -13,19 +13,20 @@
 <body>
 <div class="paper">
 <header>
-  <div class="identity"><img src="./mark.svg" width="30" height="30" alt=""><b>音迹</b></div>
-  <button id="rename" title="修改曲名"><span id="name"></span><i data-icon="pencil"></i></button>
-  <nav aria-label="乐曲管理">
+  <div class="identity"><img src="./mark.svg" width="30" height="30" alt=""><b data-zh="音迹">Melody Ink</b></div>
+  <button id="rename" title="Rename song" data-zh-title="修改曲名"><span id="name"></span><i data-icon="pencil"></i></button>
+  <nav aria-label="Song controls" data-zh-aria-label="乐曲管理">
+    <button id="language" type="button" lang="zh-CN" aria-label="Switch to Simplified Chinese" title="Switch to Simplified Chinese">中文</button>
     <div class="views">
-      <button id="display" aria-expanded="false" aria-controls="visibility" aria-label="显示内容" title="选择显示内容"><i data-icon="eye"></i><span>显示</span></button>
+      <button id="display" aria-expanded="false" aria-controls="visibility" aria-label="Display options" data-zh-aria-label="显示内容" title="Choose what to show" data-zh-title="选择显示内容"><i data-icon="eye"></i><span data-zh="显示">Display</span></button>
       <div id="visibility" hidden>
-        <div class="visTitle"><b>显示内容</b><button id="restoreView">恢复默认</button></div>
+        <div class="visTitle"><b data-zh="显示内容">Display options</b><button id="restoreView" data-zh="恢复默认">Reset</button></div>
         <div id="visChoices"></div>
       </div>
     </div>
-    <button id="create" title="新建空白旋律" aria-label="新建"><i data-icon="plus"></i><span>新建</span></button>
-    <button id="folder" title="我的作品" aria-label="作品"><i data-icon="folder"></i><span>作品</span></button>
-    <button id="export" title="导出 MIDI 或音频" aria-label="导出"><i data-icon="down"></i><span>导出</span></button>
+    <button id="create" title="Start a new song" data-zh-title="新建空白旋律" aria-label="New" data-zh-aria-label="新建"><i data-icon="plus"></i><span data-zh="新建">New</span></button>
+    <button id="folder" title="My projects" data-zh-title="我的作品" aria-label="Projects" data-zh-aria-label="作品"><i data-icon="folder"></i><span data-zh="作品">Projects</span></button>
+    <button id="export" title="Export MIDI or audio" data-zh-title="导出 MIDI 或音频" aria-label="Export" data-zh-aria-label="导出"><i data-icon="down"></i><span data-zh="导出">Export</span></button>
   </nav>
 </header>
 <main>
@@ -34,119 +35,120 @@
     <svg aria-hidden="true" id="wave" viewBox="0 0 420 130" preserveAspectRatio="none"></svg>
   </div>
   <div class="directions">
-   <div id="modes" role="group" aria-label="创作步骤">
-    <button id="find" aria-pressed="true"><span>01</span>找音高</button>
-    <button id="beat" aria-pressed="false"><span>02</span>敲节奏</button>
-    <button id="read" aria-pressed="false"><span>03</span>看谱</button>
+   <div id="modes" role="group" aria-label="Editing modes" data-zh-aria-label="创作步骤">
+    <button id="find" aria-pressed="true" data-zh="找音高"><span>01</span>Pitch</button>
+    <button id="beat" aria-pressed="false" data-zh="敲节奏"><span>02</span>Rhythm</button>
+    <button id="read" aria-pressed="false" data-zh="看谱"><span>03</span>Score</button>
    </div>
    <div class="sound">
-    <button id="idea" title="按需分析与随机旋律" aria-label="灵感"><i data-icon="idea"></i><span>灵感</span></button>
-    <button id="stack" title="将所有声部按实际音高和时间叠在同一张画布上" aria-pressed="false" aria-label="显示全部声部"><i data-icon="layers"></i><span>全部声部</span></button>
-    <button id="clicker" title="开启节拍器" aria-label="节拍器" aria-pressed="false"><i data-icon="metro"></i><span>节拍器</span><b id="beatNo" aria-hidden="true"></b></button>
-    <button id="tempo" aria-label="调整速度"><span id="bpm">96</span><span class="bpm">BPM</span></button>
+    <button id="idea" title="Explore suggestions and variations" data-zh-title="按需分析与随机旋律" aria-label="Ideas" data-zh-aria-label="灵感"><i data-icon="idea"></i><span data-zh="灵感">Ideas</span></button>
+    <button id="stack" title="Show all parts at their actual pitches and times" data-zh-title="将所有声部按实际音高和时间叠在同一张画布上" aria-pressed="false" aria-label="Show all parts" data-zh-aria-label="显示全部声部"><i data-icon="layers"></i><span data-zh="全部声部">All parts</span></button>
+    <button id="clicker" title="Turn on the metronome" data-zh-title="开启节拍器" aria-label="Metronome" data-zh-aria-label="节拍器" aria-pressed="false"><i data-icon="metro"></i><span data-zh="节拍器">Metronome</span><b id="beatNo" aria-hidden="true"></b></button>
+    <button id="tempo" aria-label="Adjust tempo" data-zh-aria-label="调整速度"><span id="bpm">96</span><span class="bpm">BPM</span></button>
    </div>
   </div>
   <section id="work">
    <div class="intro">
     <div><h1 id="headline"></h1><p id="guide"></p></div>
-    <button id="settings"><i data-icon="tune"></i><span id="modeLabel">自然音</span><i data-icon="chevron"></i></button>
-    <button id="abort" hidden>取消重敲</button>
+    <button id="settings"><i data-icon="tune"></i><span id="modeLabel">Natural</span><i data-icon="chevron"></i></button>
+    <button id="abort" hidden data-zh="取消重敲">Cancel</button>
    </div>
    <div id="desk">
-    <aside id="mixer" aria-label="乐器与音量">
+    <aside id="mixer" aria-label="Instruments and volume" data-zh-aria-label="乐器与音量">
      <div class="mixTitle">
-      <span>乐器</span>
-      <button id="addPart" title="添加乐器声部" aria-label="添加乐器声部"><i data-icon="plus"></i><span>添加</span></button>
+      <span data-zh="乐器">Parts</span>
+      <button id="addPart" title="Add instrument" data-zh-title="添加乐器声部" aria-label="Add instrument" data-zh-aria-label="添加乐器声部"><i data-icon="plus"></i><span data-zh="添加">Add</span></button>
      </div>
      <div id="voices"></div>
     </aside>
     <div id="editor">
     <div id="timingBar">
-     <div id="beatPulse" role="img" aria-label="四拍提示">
+     <div id="beatPulse" role="img" aria-label="Four-beat indicator" data-zh-aria-label="四拍提示">
       <span>4/4</span><div id="beatDots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
      </div>
-     <button id="align" title="智能对齐或手动调整音符的起点"><i data-icon="align"></i>对齐节拍</button>
-     <button id="history" title="试听、保存或切换作品版本"><i data-icon="history"></i>版本</button>
+     <button id="align" title="Align notes automatically or by hand" data-zh-title="智能对齐或手动调整音符的起点" data-zh="对齐节拍"><i data-icon="align"></i>Align</button>
+     <button id="history" title="Listen to, save or restore versions" data-zh-title="试听、保存或切换作品版本" data-zh="版本"><i data-icon="history"></i>Versions</button>
     </div>
     <div id="surface">
-    <div id="graph" role="application" tabindex="0" aria-label="音高画布。按上下方向键找音，回车加入；左右选择音符，删除键删除。">
+    <div id="graph" role="application" tabindex="0" aria-label="Pitch editor. Use up and down to find a note, Enter to add, left and right to select and Delete to remove." data-zh-aria-label="音高画布。按上下方向键找音，回车加入；左右选择音符，删除键删除。">
       <svg id="score" aria-hidden="true"></svg>
-      <div id="blank" hidden><i data-icon="finger"></i><span>按住这里，试试第一个音</span></div>
+      <div id="blank" hidden><i data-icon="finger"></i><span data-zh="按住这里，试试第一个音">Press and hold to find your first note</span></div>
       <span id="feedback" hidden></span>
     </div>
     <div id="rhythm" hidden>
-     <button id="tap"><i data-icon="finger"></i><strong id="tapText">敲这里</strong><span id="step"></span></button>
+     <button id="tap"><i data-icon="finger"></i><strong id="tapText">Tap here</strong><span id="step"></span></button>
     </div>
    </div>
-   <section id="sheet" hidden aria-label="实时乐谱">
+   <section id="sheet" hidden aria-label="Live score" data-zh-aria-label="实时乐谱">
     <div class="sheetBar">
-     <div id="types" role="group" aria-label="乐谱类型">
-      <button data-kind="guitar" id="guitarTab" aria-label="吉他六线谱">吉他<span>六线谱</span></button>
-      <button data-kind="bass" id="bassTab" aria-label="贝斯四弦谱">四弦贝斯</button>
-      <button data-kind="five" id="fiveTab" aria-label="贝斯五弦谱">五弦贝斯</button>
-      <button data-kind="piano" id="pianoStaff" aria-label="钢琴五线谱">钢琴<span>五线谱</span></button>
+     <div id="types" role="group" aria-label="Score type" data-zh-aria-label="乐谱类型">
+      <button data-kind="guitar" id="guitarTab" aria-label="Guitar tablature" data-zh-aria-label="吉他六线谱" data-zh="吉他">Guitar<span data-zh="六线谱">TAB</span></button>
+      <button data-kind="bass" id="bassTab" aria-label="Four-string bass tablature" data-zh-aria-label="贝斯四弦谱" data-zh="四弦贝斯">4-string bass</button>
+      <button data-kind="five" id="fiveTab" aria-label="Five-string bass tablature" data-zh-aria-label="贝斯五弦谱" data-zh="五弦贝斯">5-string bass</button>
+      <button data-kind="piano" id="pianoStaff" aria-label="Piano staff notation" data-zh-aria-label="钢琴五线谱" data-zh="钢琴">Piano<span data-zh="五线谱">staff</span></button>
      </div>
      <div class="sheetOptions">
-      <label id="chordOptions">参考调性<select id="keyChoice" aria-label="参考调性"></select></label>
-      <label id="octaveOptions">谱面八度<select id="octChoice" aria-label="谱面八度">
-       <option value="auto">自动适配</option><option value="0">原音高</option><option value="-1">低八度</option><option value="-2">低两个八度</option><option value="1">高八度</option>
+      <label id="chordOptions" data-zh="参考调性">Key<select id="keyChoice" aria-label="Key" data-zh-aria-label="参考调性"></select></label>
+      <label id="octaveOptions" data-zh="谱面八度">Octave<select id="octChoice" aria-label="Octave" data-zh-aria-label="谱面八度">
+       <option value="auto" data-zh="自动适配">Auto</option><option value="0" data-zh="原音高">Original</option><option value="-1" data-zh="低八度">−1 octave</option><option value="-2" data-zh="低两个八度">−2 octaves</option><option value="1" data-zh="高八度">+1 octave</option>
       </select></label>
      </div>
     </div>
     <div id="sheets"></div>
     <div class="sheetFoot"><span id="sheetInfo"></span><div class="sheetPages">
-    <button id="saveSheet" aria-label="保存全部乐谱" title="保存整份乐谱，可用浏览器打印或另存为 PDF"><i data-icon="down"></i><span>保存乐谱</span></button>
-    <button id="sheetPrev" aria-label="上一页谱"><i data-icon="prior"></i></button>
+    <button id="saveSheet" aria-label="Save full score" data-zh-aria-label="保存全部乐谱" title="Save the score to print or save as PDF in your browser" data-zh-title="保存整份乐谱，可用浏览器打印或另存为 PDF"><i data-icon="down"></i><span data-zh="保存乐谱">Save score</span></button>
+    <button id="sheetPrev" aria-label="Previous page" data-zh-aria-label="上一页谱"><i data-icon="prior"></i></button>
     <span id="sheetPage"></span>
-    <button id="sheetNext" aria-label="下一页谱"><i data-icon="next"></i></button></div></div>
+    <button id="sheetNext" aria-label="Next page" data-zh-aria-label="下一页谱"><i data-icon="next"></i></button></div></div>
    </section>
    <div id="navline">
-    <output id="now">00:00</output><input id="seek" type="range" min="0" step="any" value="0" aria-label="拖动播放进度">
+    <output id="now">00:00</output><input id="seek" type="range" min="0" step="any" value="0" aria-label="Seek" data-zh-aria-label="拖动播放进度">
     <span id="elapsed"></span>
-    <label class="rates"><select id="rate" aria-label="试听倍速" title="试听倍速，不改变作品速度">
+    <label class="rates"><select id="rate" aria-label="Playback speed" data-zh-aria-label="试听倍速" title="Change playback speed while keeping the song tempo" data-zh-title="试听倍速，不改变作品速度">
      <option value=".5">0.5×</option><option value=".75">0.75×</option><option value="1" selected>1×</option>
      <option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option>
     </select><i data-icon="chevron"></i></label>
    </div>
    <div class="transport">
-    <button id="play"><i data-icon="play"></i><span>播放</span></button>
-    <button id="loop" title="循环播放" aria-pressed="false" aria-label="循环"><i data-icon="loop"></i><span>循环</span></button>
-    <button id="rewind" aria-label="回到开头" title="回到开头"><i data-icon="rewind"></i></button>
+    <button id="play"><i data-icon="play"></i><span data-zh="播放">Play</span></button>
+    <button id="loop" title="Loop playback" data-zh-title="循环播放" aria-pressed="false" aria-label="Loop" data-zh-aria-label="循环"><i data-icon="loop"></i><span data-zh="循环">Loop</span></button>
+    <button id="rewind" aria-label="Back to start" data-zh-aria-label="回到开头" title="Back to start" data-zh-title="回到开头"><i data-icon="rewind"></i></button>
     <div class="tools">
-     <button id="undo" aria-label="撤销" title="撤销"><i data-icon="undo"></i></button>
-     <button id="redo" aria-label="重做" title="重做"><i data-icon="redo"></i></button>
+     <button id="undo" aria-label="Undo" data-zh-aria-label="撤销" title="Undo" data-zh-title="撤销"><i data-icon="undo"></i></button>
+     <button id="redo" aria-label="Redo" data-zh-aria-label="重做" title="Redo" data-zh-title="重做"><i data-icon="redo"></i></button>
      <span class="divider"></span>
-     <button id="edit" aria-label="编辑选中的音符" title="调整选中的音"><i data-icon="note"></i><span>编辑</span></button>
-     <button id="remove" aria-label="删除选中的音" title="删除选中的音"><i data-icon="erase"></i><span>删除</span></button>
+     <button id="edit" aria-label="Edit selected note" data-zh-aria-label="编辑选中的音符" title="Adjust selected note" data-zh-title="调整选中的音"><i data-icon="note"></i><span data-zh="编辑">Edit</span></button>
+     <button id="remove" aria-label="Delete selected note" data-zh-aria-label="删除选中的音" title="Delete selected note" data-zh-title="删除选中的音"><i data-icon="erase"></i><span data-zh="删除">Delete</span></button>
     </div>
    </div>
     </div>
-    <aside id="clips" aria-label="乐句">
-      <div class="clipHead"><b>乐句</b><button id="whole">全选</button></div>
+    <aside id="clips" aria-label="Phrase" data-zh-aria-label="乐句">
+      <div class="clipHead"><b data-zh="乐句">Phrase</b><button id="whole">Select all</button></div>
       <div class="limits" id="limits">
-        <label>从<input id="fromN" aria-label="选段起点" type="number" min="1" step="1" value="1"></label>
-        <span>—</span><label>到<input id="toN" aria-label="选段终点" type="number" min="1" step="1" value="1"></label>
+        <label data-zh="从">From<input id="fromN" aria-label="First note" data-zh-aria-label="选段起点" type="number" min="1" step="1" value="1"></label>
+        <span>—</span><label data-zh="到">To<input id="toN" aria-label="Last note" data-zh-aria-label="选段终点" type="number" min="1" step="1" value="1"></label>
       </div>
       <div id="clipSummary"></div>
       <div class="clipButtons">
-       <button id="audition" title="试听选段" aria-label="试听选段"><i data-icon="play"></i><span>试听选段</span></button>
-       <button id="copy" title="复制选段" aria-label="复制选段"><i data-icon="copy"></i><span>复制</span></button>
-       <button id="paste" title="粘贴到选段后" aria-label="粘贴到选段后"><i data-icon="paste"></i><span>粘贴</span></button>
+       <button id="audition" title="Preview selection" data-zh-title="试听选段" aria-label="Preview selection" data-zh-aria-label="试听选段"><i data-icon="play"></i><span data-zh="试听选段">Preview</span></button>
+       <button id="copy" title="Copy selection" data-zh-title="复制选段" aria-label="Copy selection" data-zh-aria-label="复制选段"><i data-icon="copy"></i><span data-zh="复制">Copy</span></button>
+       <button id="paste" title="Paste after selection" data-zh-title="粘贴到选段后" aria-label="Paste after selection" data-zh-aria-label="粘贴到选段后"><i data-icon="paste"></i><span data-zh="粘贴">Paste</span></button>
       </div>
-      <div id="clipboard" hidden><span id="clipLabel"></span><svg id="clipPreview" viewBox="0 0 170 48" aria-hidden="true"></svg><button id="pasteTail">粘到末尾</button></div>
+      <div id="clipboard" hidden><span id="clipLabel"></span><svg id="clipPreview" viewBox="0 0 170 48" aria-hidden="true"></svg><button id="pasteTail" data-zh="粘到末尾">Append</button></div>
     </aside>
    </div>
-   <section id="overview" aria-label="全曲总览"><div class="overviewHead"><b>全曲</b><span id="overviewTime"></span></div>
-    <div id="overviewBoard" aria-label="拖动全曲总览定位"><svg id="overviewSvg" aria-hidden="true"></svg><span id="overviewHead"></span></div></section>
+   <section id="overview" aria-label="Song overview" data-zh-aria-label="全曲总览"><div class="overviewHead"><b data-zh="全曲">Overview</b><span id="overviewTime"></span></div>
+    <div id="overviewBoard" aria-label="Drag to move the playhead" data-zh-aria-label="拖动全曲总览定位"><svg id="overviewSvg" aria-hidden="true"></svg><span id="overviewHead"></span></div></section>
   </section>
 </main>
 <footer>
   <div id="status"><span id="count"></span><span id="save"></span></div>
-  <div><button id="resetBeats" hidden>恢复等拍</button><button id="clear">清空</button><button id="help" aria-label="使用说明"><i data-icon="question"></i><span>使用说明</span></button></div>
+  <div><button id="resetBeats" hidden data-zh="恢复等拍">Reset rhythm</button><button id="clear">Clear</button><button id="help" aria-label="Help" data-zh-aria-label="使用说明"><i data-icon="question"></i><span data-zh="使用说明">Help</span></button></div>
 </footer>
 </div>
-<dialog id="modal" aria-labelledby="dialogTitle"><div class="dialogHead"><h2 id="dialogTitle"></h2><button id="close" aria-label="关闭"><i data-icon="close"></i></button></div><div id="box"></div></dialog>
+<dialog id="modal" aria-labelledby="dialogTitle"><div class="dialogHead"><h2 id="dialogTitle"></h2><button id="close" aria-label="Close" data-zh-aria-label="关闭"><i data-icon="close"></i></button></div><div id="box"></div></dialog>
 <div id="message" role="status" aria-live="polite"></div>
+<script src="i18n.js"></script>
 <script src="bank.js"></script>
 <script src="voice.js"></script>
 <script src="music.js"></script>

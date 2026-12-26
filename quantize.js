@@ -2,6 +2,7 @@
 // following onset. The extra boundary after the last note is its grid end.
 const Quantize = (() => {
   'use strict';
+  const text = typeof tr === 'function' ? tr : zh => zh;
   const EPS = 1e-9;
   const clone = x => typeof structuredClone === 'function' ? structuredClone(x) : JSON.parse(JSON.stringify(x));
   const grid = (x, step) => Math.round(x / step + 1e-10) * step;
@@ -112,7 +113,7 @@ const Quantize = (() => {
       found=true;
     }
     return found ? {step:1,strength:1,protectPulse:true,length:false,
-      reason:'主拍清晰，贴齐整拍，保留拍内的长短比例。'} : null;
+      reason:text('主拍清晰，贴齐整拍，保留拍内的长短比例。','The beat is steady. Align the main beats and keep the timing within each beat.')} : null;
   }
 
   function pulseTargets(at,earliest,lockEnd) {
@@ -144,10 +145,10 @@ const Quantize = (() => {
   // A small complexity penalty prevents a finer grid winning on tiny errors.
   function recommend(song,{scope='track',range=null}={}) {
     const grids=[
-      {step:1, name:'整拍', penalty:0},
-      {step:.5, name:'八分音符', penalty:.012},
-      {step:1/3, name:'三连音', penalty:.026},
-      {step:.25, name:'十六分音符', penalty:.034}
+      {step:1, name:text('整拍','whole beats'), penalty:0},
+      {step:.5, name:text('八分音符','eighth notes'), penalty:.012},
+      {step:1/3, name:text('三连音','triplets'), penalty:.026},
+      {step:.25, name:text('十六分音符','sixteenth notes'), penalty:.034}
     ].map(x=>({...x,loss:0,off:0,close:0}));
     let count=0,fast=0;
     for (let t=0;t<song.parts.length;t++) {
@@ -171,16 +172,16 @@ const Quantize = (() => {
         if(span<.21) fast++;
       }
     }
-    if (!count) return {step:.25,strength:.75,length:false,reason:'还没有音符，先按十六分音符试排。'};
+    if (!count) return {step:.25,strength:.75,length:false,reason:text('还没有音符，先按十六分音符试排。','No notes yet. Start with sixteenth notes.')};
     for (const g of grids) g.score=g.loss/count+g.penalty;
     const best=grids.sort((a,b)=>a.score-b.score)[0];
     const dense=fast/count>.25, fit=best.close/count;
     const strength=dense ? .65 : fit>=.8 && best.off/count<.045 ? 1 : fit>=.5 ? .85 : .7;
-    const reason=dense?'快速音较密，用细网格轻推，保留连奏。':
-      count===1?'按这个音的起点和时长，先试'+best.name+'。':
-      fit<.5?'拍点较自由，按'+best.name+'轻推，保留原来的起伏。':
-      best.step===1/3?'起音和间隔更贴近每拍三等分，建议用三连音。':
-      '起音和间隔更贴近'+best.name+'，保留原来的发声长度。';
+    const reason=dense?text('快速音较密，用细网格轻推，保留连奏。','These notes are close together. Gentle alignment keeps the phrase flowing.'):
+      count===1?text('按这个音的起点和时长，先试'+best.name+'。','The start and length of this note suggest '+best.name+'.'):
+      fit<.5?text('拍点较自由，按'+best.name+'轻推，保留原来的起伏。','The timing is loose. Nudge toward '+best.name+' to keep the feel.'):
+      best.step===1/3?text('起音和间隔更贴近每拍三等分，建议用三连音。','The notes fit three equal divisions per beat. Try triplets.'):
+      text('起音和间隔更贴近'+best.name+'，保留原来的发声长度。','The notes fit '+best.name+' best. Keep their original lengths.');
     return {step:best.step,strength,length:false,reason};
   }
 

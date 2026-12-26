@@ -725,3 +725,95 @@ dialog:has(#timingMode),dialog:has(#takeName){width:min(94%,510px)}
  #box #reference b{font-size:1.04rem}
  #reference{padding:8px 0}
 }
+
+/* Language switch and English text metrics */
+#language{font:600 .88rem/1 system-ui,sans-serif;color:var(--accent);min-width:38px}
+#language:hover{text-decoration:underline;text-underline-offset:4px}
+:root:lang(en){--serif:Georgia,"Times New Roman",serif;font-family:system-ui,-apple-system,sans-serif}
+:lang(en) .identity b{letter-spacing:-.02em;font-size:1.22rem}
+:lang(en) .intro h1,:lang(en) .dialogHead h2{letter-spacing:-.023em;line-height:1.17}
+:lang(en) .mixTitle>span,:lang(en) .clipHead b,:lang(en) .overviewHead b{letter-spacing:0}
+:lang(en) #types button{gap:.25em}
+:lang(en) .intro{gap:12px}
+:lang(en) .intro button{flex-shrink:0}
+:lang(en) #picks button,:lang(en) #box button,:lang(en) .arrangeRow label span{white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+:lang(en) #box .pair button{white-space:nowrap}
+:lang(en) .dialogHead h2{min-width:0}
+:lang(en) .dialogHead button{flex-shrink:0}
+:lang(en) #visChoices label{gap:10px}
+:lang(en) #visChoices input{flex-shrink:0}
+:lang(en) #clips{min-width:0}
+:lang(en) .mixTitle,:lang(en) .clipHead{gap:5px}
+@media(max-width:1180px){
+ :lang(en) #modes{gap:21px}
+ :lang(en) .sound{gap:14px}
+ :lang(en) #clips{flex-wrap:wrap;row-gap:0}
+}
+@media(max-width:1000px){
+ nav{gap:14px}
+ :lang(en) #modes{gap:15px}
+ :lang(en) #display span{display:none}
+}
+@media(max-width:790px){
+ .identity b{display:none}
+ #rename:before{display:none}
+ #rename span{max-width:32vw}
+ nav{gap:7px}
+ :lang(en) #modes{gap:12px}
+ :lang(en) .sound{gap:6px}
+ :lang(en) .intro h1{font-size:clamp(1.25rem,4.9vw,1.65rem)}
+ :lang(en) .intro p{font-size:.87rem;line-height:1.42}
+ :lang(en) .mixTitle>span{font-size:.92rem}
+ :lang(en) #clips{gap:5px}
+}
+@media(max-width:700px){
+ #create span{display:none}
+ :root:lang(en) #work:not(.reading) .intro{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;align-items:end}
+ :lang(en) .intro>div{display:contents}
+ :lang(en) .intro h1{grid-column:1/-1}
+ :lang(en) .intro p{padding:0}
+ :lang(en) .intro button{position:static;grid-column:2;min-height:32px;align-self:center}
+ :lang(en) .noGuide .intro h1{grid-column:1}
+ :lang(en) .reading .intro{display:block}
+}
+@media(max-width:525px){
+ header{gap:6px}
+ nav{gap:3px}
+ #export span,#rename i{display:none}
+ #rename span{max-width:26vw}
+ :lang(en) .sound{gap:2px}
+ :lang(en) #modes{gap:9px}
+ :lang(en) #modes button{font-size:.89rem}
+}
+@media(max-width:380px){
+ nav{gap:1px}
+ #language{min-width:36px}
+ :lang(en) #modes{gap:8px}
+ :lang(en) #modes button{font-size:.83rem}
+ :lang(en) #types button{font-size:.76rem}
+ :lang(en) .intro h1{font-size:1.16rem}
+ :lang(en) .intro p{font-size:.8rem}
+}
+:lang(en) #box .currentTake > div{min-width:0}
+:lang(en) #box #hearCurrent,:lang(en) #box .takeActions button{flex:none;white-space:nowrap}
+:lang(en) #box .takeActions{flex-wrap:wrap;gap:2px 12px}
+:lang(en) #box .arrangeRow label span{overflow-wrap:normal}
+:lang(en) #box #picks button{overflow-wrap:normal;flex-basis:100px}
+:lang(en) #box .arrangeRow{grid-template-columns:108px minmax(0,1fr) 28px}
+@media(min-width:791px){
+ :lang(en) .limits{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+ :lang(en) .limits>span{display:none}
+ :lang(en) .limits label{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px}
+ :lang(en) .limits input{padding:0;font-size:.87rem}
+}
+@media(min-width:791px) and (max-width:1180px){
+ :lang(en) .limits{width:154px}
+}
+@media(max-width:380px){
+ :lang(en) #box .takeActions{gap:2px 9px}
+ :lang(en) #box .takeActions .deleteTake{min-width:22px;width:auto}
+ :lang(en) #box #hearCurrent{gap:4px;padding:0 6px}
+ :lang(en) #box .qLine:not(:has(input)){flex-wrap:wrap}
+ :lang(en) #box .tipButtons{gap:7px;flex-wrap:wrap}
+ :lang(en) #box #arrangeStyles button{padding:0 4px;font-size:.82rem}
+}

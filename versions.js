@@ -3,6 +3,20 @@ const Versions = (() => {
   'use strict';
   const key = 'melodyink.versions.v1';
   const autoLimit = 12;
+  const text = typeof tr === 'function' ? tr : zh => zh;
+  // Keep the original checkpoint identifiers on disk so earlier projects
+  // work in both languages. A user can give a named version any of these
+  // strings as its title. Only translate automatic entries in detached lists.
+  const autoNames = new Map([
+    ['自动保存','Autosave'], ['编辑前','Before edit'],
+    ['调整速度前','Before tempo change'], ['改动声部前','Before part change'],
+    ['添加音符前','Before adding notes'], ['删除音符前','Before deleting notes'],
+    ['撤销前','Before undo'], ['重敲节奏前','Before retapping'],
+    ['调整音量前','Before volume change'], ['全曲改写前','Before arranging'],
+    ['更换节拍器速度前','Before metronome change'], ['整曲变速前','Before speed change'],
+    ['手动微调前','Before manual alignment'], ['智能对齐前','Before auto alignment'],
+    ['切换版本前','Before restoring a version']
+  ]);
   // Count UTF-16 code units conservatively. Allow up to 2 MiB for history
   // and 4 MiB for history + shelves so the next project edit has headroom.
   const historyLimit = 1024 * 1024;
@@ -61,7 +75,7 @@ const Versions = (() => {
       const when = Date.now();
       const id = globalThis.crypto?.randomUUID?.() ||
         when.toString(36) + '-' + Math.random().toString(36).slice(2);
-      const label = String(name ?? '').trim() || (manual ? '手动保存' : '自动保存');
+      const label = String(name ?? '').trim() || (manual ? text('手动保存','Manual save') : '自动保存');
       entries.unshift({id,name:label,when,manual:!!manual,song});
       let count = 0;
       const kept = entries.filter(e => e.song.id !== song.id || e.manual || ++count <= autoLimit);
@@ -82,8 +96,13 @@ const Versions = (() => {
   }
 
   function list(songId) {
-    try { return (read() || []).filter(e => e.song.id === songId); }
-    catch { return []; }
+    try {
+      const entries = (read() || []).filter(e => e.song.id === songId);
+      for (const e of entries) {
+        if (!e.manual && autoNames.has(e.name)) e.name = text(e.name,autoNames.get(e.name));
+      }
+      return entries;
+    } catch { return []; }
   }
 
   function remove(songId,id) {

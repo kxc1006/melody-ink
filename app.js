@@ -34,19 +34,28 @@ function icon(k){
 function refreshIcons(el=document){for(const i of el.querySelectorAll('i[data-icon]'))i.innerHTML=icon(i.dataset.icon)}
 refreshIcons();
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),copy=o=>JSON.parse(JSON.stringify(o)),fmt=n=>String(n).padStart(2,'0');
-const toneNames={
+const toneNames=localized({
   piano:'钢琴',keys:'电钢琴',organ:'风琴',marimba:'马林巴',
   bass:'指弹贝斯',pluck:'尼龙吉他',steel:'钢弦吉他',electric:'清音电吉他',
   violin:'小提琴',cello:'大提琴',strings:'弦乐组',air:'长笛',sax:'萨克斯',trumpet:'小号'
-};
+},{
+  piano:'Piano',keys:'Electric piano',organ:'Organ',marimba:'Marimba',
+  bass:'Fingerstyle bass',pluck:'Nylon guitar',steel:'Steel-string guitar',electric:'Clean electric guitar',
+  violin:'Violin',cello:'Cello',strings:'Strings',air:'Flute',sax:'Saxophone',trumpet:'Trumpet'
+});
 const palette=['#b44227','#236287','#317351','#805598','#a4680a','#157576','#ae3566','#5d6ab0','#626927','#92351e','#2d4871','#687d27','#8c5172','#38453e'];
 const paint=i=>palette[i%palette.length];
-const scaleNames={simple:'五声音阶',natural:'自然音',all:'全部半音'};
+const scaleNames=localized(
+  {simple:'五声音阶',natural:'自然音',all:'全部半音'},
+  {simple:'Pentatonic',natural:'Natural',all:'Chromatic'}
+);
 const scales={simple:[60,62,64,67,69,72,74],natural:[60,62,64,65,67,69,71,72,74],all:Array.from({length:15},(_,i)=>i+60)};
 const STORE='melodyink.v1';
 const idOf=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const baseNote=p=>({p,span:1,len:.85});
-const demo={id:'demo',title:'初晴',tone:'keys',shift:0,scale:'natural',bpm:96,notes:[62,67,64,72,69,65,67,60].map((p,i)=>{
+const demoTitle=()=>tr('初晴','First Light');
+const demoRemixTitle=()=>tr('初晴 · 改编','First Light · Remix');
+const demo={id:'demo',title:demoTitle(),tone:'keys',shift:0,scale:'natural',bpm:96,notes:[62,67,64,72,69,65,67,60].map((p,i)=>{
   let span=[.75,.75,.5,1.5,.5,.5,.5,2][i];return {p,span,len:span*.85}
 })};
 // Flattened v1 sketches are read as one-part scores. Keep the v1 key as a backup.
@@ -88,7 +97,7 @@ function notice(t){
 }
 function storeLocally(){
   try{localStorage.setItem(KEY,JSON.stringify({shelf,active:song.id,names:showNames}));localOK=true}
-  catch{if(localOK)notice('本机空间不足，请导出保存');localOK=false}
+  catch{if(localOK)notice(tr('本机空间不足，请导出保存','Storage full. Export a copy to keep your work.'));localOK=false}
 }
 function save(){
   if(!isDemo()){
@@ -121,14 +130,15 @@ indexNotes();
 function snapshot(){return {song:copy(song),selected,stacked}}
 // Edits to the demo get a stable project id, even after undoing the first edit.
 function ownProject(){
-  if(isDemo()){song.id=idOf();song.title='初晴 · 改编'}
+  if(isDemo()){song.id=idOf();song.title=demoRemixTitle()}
 }
+// Automatic version labels are stable IDs. Versions.list localizes them on read.
 let historyWarning=false;
 function checkpoint(before,what){
   if(!noteCount(before)&&!what)return;
   const result=Versions.save(before,what||'编辑前');
   if(!result.ok&&!historyWarning){
-    historyWarning=true;notice('版本未保存，请检查本机空间或清理旧版本');
+    historyWarning=true;notice(tr('版本未保存，请检查本机空间或清理旧版本','Version not saved. Check storage or delete old versions.'));
   }
   if(result.ok)historyWarning=false;
 }
@@ -166,8 +176,9 @@ function changeTrack(x){
 }
 function blank(){
   let n=1;
-  while(shelf.some(s=>s.title==='旋律 '+fmt(n)))n++;
-  changeTrack({id:idOf(),bpm:song.bpm,title:'旋律 '+fmt(n),active:0,parts:[{...newPart(track.tone),scale:track.scale}]});
+  const prefix=tr('旋律 ','Melody ');
+  while(shelf.some(s=>s.title===prefix+fmt(n)))n++;
+  changeTrack({id:idOf(),bpm:song.bpm,title:prefix+fmt(n),active:0,parts:[{...newPart(track.tone),scale:track.scale}]});
 }
 function reveal(i){follow=i;hover=-1}
 function pitchName(n){return ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][n%12]+(Math.floor(n/12)-1)}
@@ -191,10 +202,10 @@ function wave(active=0){
 wave();
 // Display preferences are local to the device and never change the composition.
 const viewChoices=[
-  ['mast','大标题与波形',true],['guide','操作提示',true],['mixer','乐器与音量',true],['clips','选段与剪贴板',true],
-  ['pulse','节拍小圆点',true],['overview','全曲总览',true],['names','音高画布音名',false],
-  ['chords','和弦建议',true],['degrees','和弦级数',true],['numbers','弦号',true],['rhythm','弦谱节奏',true],
-  ['cursor','播放指针',true]
+  ['mast','大标题与波形',true,'Title and waveform'],['guide','操作提示',true,'Tips'],['mixer','乐器与音量',true,'Instruments and volume'],['clips','选段与剪贴板',true,'Selection and clipboard'],
+  ['pulse','节拍小圆点',true,'Beat dots'],['overview','全曲总览',true,'Song overview'],['names','音高画布音名',false,'Note names'],
+  ['chords','和弦建议',true,'Chord suggestions'],['degrees','和弦级数',true,'Roman numerals'],['numbers','弦号',true,'String numbers'],['rhythm','弦谱节奏',true,'Rhythm in tab'],
+  ['cursor','播放指针',true,'Playhead']
 ];
 const viewKey='melodyink.display.1';
 const view={};
@@ -202,8 +213,8 @@ try{Object.assign(view,JSON.parse(localStorage.getItem(viewKey)||'{}'))}catch{}
 for(const [id,,initial] of viewChoices)if(typeof view[id]!=='boolean')view[id]=initial;
 view.names=showNames;
 const field=$('visibility');
-$('visChoices').innerHTML=viewChoices.map(([id,title],i)=>(id==='chords'?'<b>看谱</b>':'')+
-  '<label>'+title+'<input type="checkbox" role="switch" id="view-'+id+'"></label>').join('');
+$('visChoices').innerHTML=viewChoices.map(([id])=>(id==='chords'?'<b id="scoreOptions"></b>':'')+
+  '<label><span id="viewName-'+id+'"></span><input type="checkbox" role="switch" id="view-'+id+'"></label>').join('');
 function updateView(persist=false){
   view.names=showNames;
   for(const [id] of viewChoices)$('view-'+id).checked=view[id];
@@ -258,7 +269,7 @@ function syncPulse(beat){
   if(pulseBpm!==song.bpm||Number.isFinite(beat)){
     pulseBpm=song.bpm;
     pulseOrigin=performance.now()-(beat||0)*60000/pulseBpm;
-    $('beatPulse').setAttribute('aria-label',pulseBpm+' BPM，每小节四拍');
+    pulseLabel();
   }
   clearTimeout(pulseTimer);
   if(document.hidden||!view.pulse||$('modal').open)return;
@@ -273,19 +284,38 @@ function quietPractice(){freeStop?.();freeStop=null;lightBeat();syncPulse()}
 function practice(){
   if(metronome&&!freeStop&&!running)freeStop=Music.practice(song.bpm,lightBeat);
 }
+function pulseLabel(){
+  $('beatPulse').setAttribute('aria-label',song.bpm+tr(' BPM，每小节四拍',' BPM, four beats per bar'));
+}
+function clickLabel(){
+  $('clicker').title=metronome?tr('关闭节拍器','Turn off metronome'):tr('开启节拍器','Turn on metronome');
+}
 bind('clicker',()=>{
   metronome=!metronome;
   $('clicker').setAttribute('aria-pressed',metronome);
-  $('clicker').title=metronome?'关闭节拍器':'开启节拍器';
+  clickLabel();
   if(!metronome){quietPractice();return}
   if(!running){endSnippet();practice()}
-  notice(running?'节拍器随播放，第一拍加重':'节拍器已开启，播放时自动同步');
+  notice(running?tr('节拍器随播放，第一拍加重','Metronome on. Listen for the accent on beat one.'):tr('节拍器已开启，播放时自动同步','Metronome on. It will sync when you play.'));
 });
 
 // Sheet changes and page changes share the same transport as the editor.
 let sheetModel=null,sheetCache='',pageCache='',sheetKind='piano',currentBar=-1,perPage=1;
 const keyInput=$('keyChoice'),octInput=$('octChoice');
-keyInput.innerHTML=Sheet.keys.map((label,i)=>'<option value="'+i+'">'+label+'</option>').join('');
+function refreshCoreLocale(){
+  // The example has no saved data. Never rewrite project titles on a locale change.
+  example.title=demoTitle();
+  if(isDemo())song.title=example.title;
+  for(const [id,zh,,en] of viewChoices)$('viewName-'+id).textContent=tr(zh,en);
+  $('scoreOptions').textContent=tr('看谱','Score');
+  const key=keyInput.value;
+  keyInput.innerHTML=Sheet.keys.map((label,i)=>'<option value="'+i+'">'+label+'</option>').join('');
+  keyInput.value=key||'0';
+  pulseLabel();clickLabel();
+  sheetCache=pageCache=mixSignature=overviewRev='';
+  seenTrack=null;
+}
+refreshCoreLocale();
 function suggestType(){
   sheetKind=track.tone==='bass'?(view.bassType==='five'?'five':'bass'):
     ['steel','electric','pluck'].includes(track.tone)?'guitar':'piano';
@@ -296,8 +326,12 @@ function showSheet(){
   const key=[revision,song.active,sheetKind,octInput.value,keyInput.value,song.parts.map(p=>Number(p.muted||p.volume===0)).join('')].join('/');
   const tab=sheetKind!=='piano';
   $('sheet').hidden=false;
-    $('headline').innerHTML=toneNames[track.tone]+' <em>· '+({guitar:'吉他六线谱',bass:'贝斯四弦谱',five:'贝斯五弦谱',piano:'钢琴大谱表'})[sheetKind]+'</em>';
-    $('guide').textContent='点谱面从这里听，切换乐器查看分谱。';
+  const formats=tr(
+    {guitar:'吉他六线谱',bass:'贝斯四弦谱',five:'贝斯五弦谱',piano:'钢琴大谱表'},
+    {guitar:'Guitar tab',bass:'4-string bass tab',five:'5-string bass tab',piano:'Piano grand staff'}
+  );
+  $('headline').innerHTML=toneNames[track.tone]+' <em>· '+formats[sheetKind]+'</em>';
+  $('guide').textContent=tr('点谱面从这里听，切换乐器查看分谱。','Tap the score to seek. Choose an instrument to see its part.');
   if(key!==sheetCache){
     sheetModel=Sheet.plan(song,sheetKind,+keyInput.value,octInput.value);
     sheetCache=key;pageCache='';
@@ -306,12 +340,16 @@ function showSheet(){
     $('chordOptions').hidden=!view.chords&&!view.degrees;
     const hints=[];
     if(tab){
-      if(sheetModel.shift)hints.push('仅谱面'+(sheetModel.shift>0?'升':'降')+Math.abs(sheetModel.shift)+' 个八度');
-      if(sheetModel.missing)hints.push('× 超出指板，请调整谱面八度');
+      if(sheetModel.shift){
+        const n=Math.abs(sheetModel.shift);
+        hints.push(tr('仅谱面'+(sheetModel.shift>0?'升':'降')+n+' 个八度',
+          'Tab only '+(sheetModel.shift>0?'+':'−')+n+(n===1?' octave':' octaves')));
+      }
+      if(sheetModel.missing)hints.push(tr('× 超出指板，请调整谱面八度','× Out of range. Change the tab octave.'));
     }
-    if(sheetModel.crowded)hints.push('密集音已展开');
-    hints.push('4/4 · 近似到十六分音符');
-    if(view.chords||view.degrees)hints.push('和声参考');
+    if(sheetModel.crowded)hints.push(tr('密集音已展开','Close notes spaced out'));
+    hints.push(tr('4/4 · 近似到十六分音符','4/4 · Nearest 16th'));
+    if(view.chords||view.degrees)hints.push(tr('和声参考','Suggested harmony'));
     $('sheetInfo').textContent=hints.join('  /  ');
   }
   followSheet();
@@ -338,8 +376,10 @@ function followSheet(){
         (view.chords?'<b>'+(ch?.name||'—')+'</b>':'')+(view.degrees?'<span>'+(ch?.degree||'—')+'</span>':'')+
         '</div>':'';
       const svg=Notation.bar({kind:piano?'piano':'tab',strings,events,index:k,width:w,first:k%cols===0,numbers:view.numbers,rhythm:view.rhythm});
-      const description=events.filter(e=>e.pitch!==null&&!e.tieIn).map(e=>pitchName(e.pitch)+(piano?'':e.string==null?' 超出指板':' '+(e.string+1)+' 弦 '+e.fret+' 品')).join('，');
-      page.push('<button class="bar" id="bar'+k+'" data-bar="'+k+'" aria-label="第 '+(k+1)+' 小节 '+(ch&&view.chords?ch.name:'')+' '+description+'">'+harmony+
+      const description=events.filter(e=>e.pitch!==null&&!e.tieIn).map(e=>pitchName(e.pitch)+
+        (piano?'':e.string==null?tr(' 超出指板',' out of range'):
+          tr(' '+(e.string+1)+' 弦 '+e.fret+' 品',' string '+(e.string+1)+' fret '+e.fret))).join(tr('，',', '));
+      page.push('<button class="bar" id="bar'+k+'" data-bar="'+k+'" aria-label="'+tr('第 '+(k+1)+' 小节 ','Bar '+(k+1)+' ')+(ch&&view.chords?ch.name:'')+' '+description+'">'+harmony+
         '<div class="measure">'+svg+'<span class="barHead"></span></div></button>');
     }
     area.innerHTML=page.join('');
@@ -393,9 +433,9 @@ function scoreFile(){
     const svg=Notation.bar({kind:piano?'piano':'tab',strings,events,index:k,width:410,first:true,numbers:view.numbers,rhythm:view.rhythm});
     return '<section>'+heading+svg+'</section>';
   }).join('');
-  return '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+safe(title)+'</title>'+
+  return '<!doctype html><html lang="'+tr('zh-CN','en')+'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+safe(title)+'</title>'+
     '<style>body{max-width:1024px;margin:3% auto;padding:0 2%;color:#27231e;background:#faf7ef;font:16px Georgia,serif}header{border-bottom:2px solid;margin-bottom:20px}h1{font-size:1.6rem}main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 4px}svg{display:block;width:100%;height:auto}section{break-inside:avoid}h3{margin:0;font-size:21px;padding:5px 3%;color:#b44227;border-bottom:1px solid #cfc5b4}small{font:15px monospace;color:#554e42}@media screen and (max-width:640px){main{display:block}section{margin-bottom:18px}}@media print{body{background:white;margin:0}@page{size:A4;margin:15mm}}</style>'+
-    '<header><h1>'+safe(title)+'</h1><p>'+song.bpm+' BPM · '+((view.chords||view.degrees)?'参考调性 '+Sheet.keys[keyInput.value]+' · ':'')+safe($('sheetInfo').textContent)+'</p></header><main>'+content+'</main></html>';
+    '<header><h1>'+safe(title)+'</h1><p>'+song.bpm+' BPM · '+((view.chords||view.degrees)?tr('参考调性 ','Key ')+Sheet.keys[keyInput.value]+' · ':'')+safe($('sheetInfo').textContent)+'</p></header><main>'+content+'</main></html>';
 }
 bind('saveSheet',()=>{
   const file=new Blob([scoreFile()],{type:'text/html;charset=utf-8'}),link=document.createElement('a');
@@ -420,46 +460,47 @@ function panel(){
   $('align').hidden=reading;
   $('history').disabled=busy;
   syncPulse();
-  $('name').textContent=song.title+(isDemo()?' · 示例':'');
+  $('name').textContent=song.title+(isDemo()?tr(' · 示例',' · Demo'):'');
   $('stack').setAttribute('aria-pressed',isStack());
   $('stack').disabled=busy;
-  $('stack').title=isStack()?'只显示当前乐器':'在同一时间轴上显示全部乐器的实际音高';
+  $('stack').title=isStack()?tr('只显示当前乐器','Show the current part only'):tr('在同一时间轴上显示全部乐器的实际音高','Show all parts at sounding pitch on one timeline');
   renderMixer();showClip();overview();$('idea').disabled=busy;
   $('bpm').textContent=song.bpm;
-  $('tempo').title='速度 '+song.bpm+' BPM';
+  $('tempo').title=tr('速度 ','Tempo ')+song.bpm+' BPM';
   $('modeLabel').textContent=scaleNames[track.scale];
   $('find').setAttribute('aria-pressed',pitch);$('beat').setAttribute('aria-pressed',mode==='beat');
   $('settings').hidden=!pitch;$('rhythm').hidden=pitch;
   $('graph').style.cursor=pitch?'crosshair':'default';
-  $('headline').innerHTML=pitch?'上下滑动找音，<em>松手记下。</em>':'跟着心里的旋律，<em>敲出节奏。</em>';
-  $('guide').textContent=pitch?(has?'整列改音，末尾加音，左右滑动。':'越往上音越高，慢慢试就好。'):(busy?'继续，按多久就响多久。':tapped?'已记下节奏，可试听或重新敲一遍。':'每次按下弹一个音，按多久就响多久。');
+  $('headline').innerHTML=pitch?tr('上下滑动找音，<em>松手记下。</em>','Slide to find a pitch. <em>Release to add it.</em>'):tr('跟着心里的旋律，<em>敲出节奏。</em>','Hear the melody. <em>Tap the rhythm.</em>');
+  $('guide').textContent=pitch?(has?tr('整列改音，末尾加音，左右滑动。','Drag in a column to edit. Add notes at the end. Swipe to scroll.'):tr('越往上音越高，慢慢试就好。','Slide up for a higher note, down for a lower one.')):(busy?tr('继续，按多久就响多久。','Keep tapping. Hold for longer notes.'):tapped?tr('已记下节奏，可试听或重新敲一遍。','Rhythm saved. Play it back or tap it again.'):tr('每次按下弹一个音，按多久就响多久。','Tap once per note. Hold for longer notes.'));
   if(!busy&&tapped&&mode==='beat'){
     const hint=pulseHint();
-    if(hint)$('guide').textContent=hint.bpm===song.bpm?'节拍器已接近你的速度。':'推荐 '+hint.bpm+' BPM，点速度可试听。';
+    if(hint)$('guide').textContent=hint.bpm===song.bpm?tr('节拍器已接近你的速度。','The metronome matches your tempo.'):tr('推荐 '+hint.bpm+' BPM，点速度可试听。','Try '+hint.bpm+' BPM. Tap the tempo to preview.');
   }
   $('loop').setAttribute('aria-pressed',loop);
-  $('play').innerHTML='<i data-icon="'+(running?'pause':'play')+'">'+icon(running?'pause':'play')+'</i><span>'+(running?'暂停':'播放')+'</span>';
+  $('play').innerHTML='<i data-icon="'+(running?'pause':'play')+'">'+icon(running?'pause':'play')+'</i><span>'+(running?tr('暂停','Pause'):tr('播放','Play'))+'</span>';
   for(const id of ['play','export','loop','rewind','seek'])$(id).disabled=busy||!totalTime;
   for(const id of ['undo','redo'])$(id).disabled=busy||!(id==='undo'?undo:redo).length;
   for(const id of ['edit','remove'])$(id).disabled=busy||selected<0||!has;
   $('resetBeats').hidden=reading||pitch||busy;
   $('abort').hidden=!busy;
   $('tap').disabled=!has;
-  $('tapText').textContent=busy?(record.down?'松开结束这个音':'继续敲'):tapped?'再敲一遍':'敲这里';
+  $('tapText').textContent=busy?(record.down?tr('松开结束这个音','Release to stop'):tr('继续敲','Keep tapping')):tapped?tr('再敲一遍','Tap again'):tr('敲这里','Tap here');
   $('step').textContent=fmt((record?.i||0)+1)+' / '+fmt(notes.length);
-  $('count').textContent=fmt(notes.length)+' 个音'+(song.parts.length>1?' · '+song.parts.length+' 声部':'');
-  $('clear').textContent=song.parts.length>1?'清空本轨':'清空';
+  $('count').textContent=fmt(notes.length)+tr(' 个音',notes.length===1?' note':' notes')+
+    (song.parts.length>1?' · '+song.parts.length+tr(' 声部',' parts'):'');
+  $('clear').textContent=song.parts.length>1?tr('清空本轨','Clear part'):tr('清空','Clear');
   $('clear').disabled=busy||!has;
   if(isStack()){
-    $('headline').innerHTML='一起听，<em>分声部改。</em>';
-    $('guide').textContent='点乐器切换声部，上下拖动改音。';
+    $('headline').innerHTML=tr('一起听，<em>分声部改。</em>','Listen together. <em>Edit one part.</em>');
+    $('guide').textContent=tr('点乐器切换声部，上下拖动改音。','Pick an instrument, then drag a note up or down.');
   }
   for(const id of ['addPart','tempo','rate'])$(id).disabled=busy;
-  if((track.muted||!track.volume)&&!busy)$('guide').textContent='当前声部已静音，可在乐器栏恢复。';
-  $('save').textContent=!localOK?'仅本次可用':isDemo()?'示例可编辑':'已存至本机';
+  if((track.muted||!track.volume)&&!busy)$('guide').textContent=tr('当前声部已静音，可在乐器栏恢复。','This part is muted. Turn it back on in Instruments.');
+  $('save').textContent=!localOK?tr('仅本次可用','Session only'):isDemo()?tr('示例可编辑','Editable demo'):tr('已存至本机','Saved locally');
   if(reading)showSheet();
   syncTransport();
-  $('graph').setAttribute('aria-label',pitch?'音高画布。上下键找音，回车记音；左右键选音，删除键删除。':'旋律预览。按下方按钮依次弹奏。');
+  $('graph').setAttribute('aria-label',pitch?tr('音高画布。上下键找音，回车记音；左右键选音，删除键删除。','Pitch canvas. Use up or down to hear a pitch, Enter to add it, left or right to select, and Delete to remove.'):tr('旋律预览。按下方按钮依次弹奏。','Melody preview. Tap the button below to play each note in turn.'));
 }
 function render(){panel();draw()}
 // Horizontal coordinates are in note columns for pitch and in beats for rhythm.
@@ -485,7 +526,7 @@ function drawGraph(){
   const rows=drag?drag.rows:useRows();
   const top=pitch?Math.min(26,h*.09):12,bottom=h-(pitch?40:26);
   const dy=(bottom-top)/(rows.length-1);
-  const left=pitch?(showNames?44:small?27:40):8;
+  const left=pitch?(showNames?44:small?tr(27,36):40):8;
   const right=w-(small?4:11);
   const cap=pitch?clamp(Math.floor((right-left)/(small?31:74)),6,12):clamp(Math.floor(w/50),6,14);
   const extent=pitch?Math.max(cap,track.notes.length+1):Math.max(1,times.at(-1)-times[0]);
@@ -538,7 +579,7 @@ function drawGraph(){
     line(pitch?left:0,y,pitch?right:w,y,pitch?(i===0||i===rows.length-1?'#c4bbab':gridColor):'#e6dfd3',pitch?.95:.8);
     if(!pitch)return;
     if(showNames)txt(left*.5,y+4,label(p),highlight?red:grey,12);
-    else if(i===0||i===rows.length-1)txt(left*.5,y+4,i?'高':'低',grey,small?12:14);
+    else if(i===0||i===rows.length-1)txt(left*.5,y+4,i?tr('高','High'):tr('低','Low'),grey,small?12:14);
     else line(left*.51,y,left*.68,y,highlight?red:'#9d9384');
   });
   add('<g clip-path="url(#slip)">');
@@ -589,9 +630,9 @@ function syncTransport(){
   $('overviewHead').style.left=(totalTime?position/totalTime*100:0)+'%';
   seek.max=totalTime||1;seek.value=position;
   seek.style.setProperty('--fill',(totalTime?position/totalTime*100:0)+'%');
-  seek.setAttribute('aria-valuetext',position.toFixed(2)+' 秒，共 '+totalTime.toFixed(2)+' 秒');
+  seek.setAttribute('aria-valuetext',position.toFixed(2)+tr(' 秒，共 ',' s of ')+totalTime.toFixed(2)+tr(' 秒',' s'));
   $('now').textContent=timerLabel(position);$('elapsed').textContent=timerLabel(totalTime);
-  $('elapsed').title='总时长 '+totalTime.toFixed(2)+' 秒';
+  $('elapsed').title=tr('总时长 ','Duration ')+totalTime.toFixed(2)+tr(' 秒',' s');
 }
 function showPosition(t,force=false){
   position=clamp(t,0,totalTime);
@@ -623,7 +664,7 @@ function play(){
   endSnippet();
   if(record||drag||!totalTime)return;
   if(running){stop(false);panel();return}
-  if(!metronome&&!song.parts.some(p=>!p.muted&&p.volume>0&&p.notes.length)){notice('有音符的声部都静音了，请在乐器栏中打开');return}
+  if(!metronome&&!song.parts.some(p=>!p.muted&&p.volume>0&&p.notes.length)){notice(tr('有音符的声部都静音了，请在乐器栏中打开','All parts with notes are muted. Turn one on in Instruments.'));return}
   if(position>=totalTime-.00001)position=cue<totalTime-.00001?cue:0;
   quietPractice();
   running=Music.run(song,{from:position,rate,loop:()=>loop,metronome:()=>metronome,show:showPosition,
@@ -662,7 +703,7 @@ function snap(y,rows){
   return rows[clamp(Math.round((grid.bottom-y)/grid.dy),0,rows.length-1)]}
 function setFeedback(cancel){
   $('feedback').hidden=!cancel&&!showNames;
-  $('feedback').textContent=cancel?'松开取消':label(drag.p);
+  $('feedback').textContent=cancel?tr('松开取消','Release to cancel'):label(drag.p);
 }
 function startDrawing(e){
   if(drag||record||seekDrag||e.button!==0||!e.isPrimary)return;
@@ -773,15 +814,15 @@ function tapEnd(id){
     quietPractice();const result=record.notes;record=null;tapped=true;
     commit(()=>{track.notes=result;selected=i},true,true,'重敲节奏前');
     const hint=pulseHint();
-    notice(hint&&hint.bpm!==song.bpm?'推荐 '+hint.bpm+' BPM，点速度可试听':'节奏已记下，可以试听或对齐节拍');return;
+    notice(hint&&hint.bpm!==song.bpm?tr('推荐 '+hint.bpm+' BPM，点速度可试听','Try '+hint.bpm+' BPM. Tap the tempo to preview.'):tr('节奏已记下，可以试听或对齐节拍','Rhythm saved. Play it back or align the beats.'));return;
   }
   record.i++;reveal(record.i);render();
 }
 function modeTo(m){
   if(drag)return;
-  if(m==='beat'&&!track.notes.length){notice('先在纸上记下第一个音');return}
+  if(m==='beat'&&!track.notes.length){notice(tr('先在纸上记下第一个音','Add your first note on the canvas.'));return}
   if(mode===m)return;
-  if(m==='read'&&!track.notes.length){notice('先在乐器栏选一条有音符的声部');return}
+  if(m==='read'&&!track.notes.length){notice(tr('先在乐器栏选一条有音符的声部','Choose a part with notes first.'));return}
   const was=mode;
   if(m==='beat'||(was==='beat'&&m!=='read'))stop();
   cancelTap();tapped=false;mode=m;scrollPos=0;
@@ -810,11 +851,11 @@ for(const kind of ['pointercancel','lostpointercapture'])tap.addEventListener(ki
 tap.addEventListener('click',e=>{if(e.detail===0&&!record?.down){tapBegin('accessible');tapEnd('accessible')}});
 bind('abort',()=>{cancelTap();render()});
 bind('find',()=>modeTo('find'));bind('beat',()=>modeTo('beat'));
-bind('resetBeats',()=>{if(!canEdit())return;stop();tapped=false;commit(()=>track.notes=track.notes.map(n=>baseNote(n.p)));notice('每个音已恢复一拍')});
+bind('resetBeats',()=>{if(!canEdit())return;stop();tapped=false;commit(()=>track.notes=track.notes.map(n=>baseNote(n.p)));notice(tr('每个音已恢复一拍','Each note now takes one beat.'))});
 bind('play',play);
-bind('loop',()=>{loop=!loop;panel();notice(loop?'循环已开启':'循环已关闭')});
+bind('loop',()=>{loop=!loop;panel();notice(loop?tr('循环已开启','Loop on'):tr('循环已关闭','Loop off'))});
 bind('remove',remove);bind('undo',()=>historyStep(undo,redo));bind('redo',()=>historyStep(redo,undo));
-bind('clear',()=>{stop();scrollPos=0;mode='find';commit(()=>{track.notes=[];selected=-1});notice('已清空，可以撤销')});
+bind('clear',()=>{stop();scrollPos=0;mode='find';commit(()=>{track.notes=[];selected=-1});notice(tr('已清空，可以撤销','Part cleared. Undo to restore it.'))});
 bind('create',()=>{if(!drag)blank()});
 const md=$('modal'),box=$('box');
 let onClose=null;
@@ -842,7 +883,7 @@ function choose(group,fn){
     fn(btn.dataset.val);
   }
 }
-const done='<button class="primary" id="done">完成</button>';
+const done=()=>'<button class="primary" id="done">'+tr('完成','Done')+'</button>';
 graph.addEventListener('pointerleave',()=>{if(!drag&&hover!==-1){hover=-1;draw()}});
 graph.addEventListener('wheel',e=>{
   if(!grid.max||drag||record||e.ctrlKey||e.metaKey)return;
@@ -881,25 +922,27 @@ function mixLive(i,attrs){
   $('strip'+i).classList.toggle('silent',p.volume===0||p.muted);
   $('mute'+i).setAttribute('aria-pressed',p.muted);
   $('mute'+i).innerHTML=icon(p.muted?'quiet':'speaker');
-  $('mute'+i).title=(p.muted?'取消静音':'静音')+' · '+toneNames[p.tone];
+  $('mute'+i).title=(p.muted?tr('取消静音','Unmute'):tr('静音','Mute'))+' · '+toneNames[p.tone];
 }
 function mixFinish(){
   if(mixGesture===null)return;
   if(undo.length)checkpoint(undo.at(-1).song,'调整音量前');
   mixGesture=null;save();render();
 }
+// Keep narrow mixer strips readable while retaining the full accessible label.
+const compactTones={keys:'E. piano',bass:'Bass',pluck:'Nylon',steel:'Steel',electric:'Electric',sax:'Sax'};
 function renderMixer(){
   const signature=song.parts.map(p=>p.tone).join('-');
   const list=$('voices');
   if(signature!==mixSignature){
     mixSignature=signature;
     list.innerHTML=song.parts.map((p,i)=>{
-      const nm=suffix(i);
+      const nm=suffix(i),full=toneNames[p.tone],name=tr(full,compactTones[p.tone]||full);
       return '<div class="strip" id="strip'+i+'" style="--part:'+paint(i)+'">'+
-        '<div class="stripTop"><button id="choose'+i+'" class="selectPart" aria-label="切换到 '+nm+'"><span class="idDot">'+fmt(i+1)+'</span><span>'+toneNames[p.tone]+'</span></button>'+
-        '<button class="muteButton" id="mute'+i+'" aria-label="静音 '+nm+'"></button>'+
-        '<button class="partOptions" id="opts'+i+'" aria-label="更换或移除 '+nm+'" title="更换音色、调整进入时间或移除">'+icon('more')+'</button></div>'+
-        '<div class="stripLower"><input id="volume'+i+'" type="range" min="0" max="100" step="1" aria-label="'+nm+' 音量"><span id="level'+i+'"></span></div></div>';
+        '<div class="stripTop"><button id="choose'+i+'" class="selectPart" title="'+full+'" aria-label="'+tr('切换到 ','Switch to ')+nm+'"><span class="idDot">'+fmt(i+1)+'</span><span>'+name+'</span></button>'+
+        '<button class="muteButton" id="mute'+i+'" aria-label="'+tr('静音 ','Mute ')+nm+'"></button>'+
+        '<button class="partOptions" id="opts'+i+'" aria-label="'+tr('更换或移除 ','Change or remove ')+nm+'" title="'+tr('更换音色、调整进入时间或移除','Change instrument, adjust start or remove part')+'">'+icon('more')+'</button></div>'+
+        '<div class="stripLower"><input id="volume'+i+'" type="range" min="0" max="100" step="1" aria-label="'+nm+tr(' 音量',' volume')+'"><span id="level'+i+'"></span></div></div>';
     }).join('');
     song.parts.forEach((p,i)=>{
       bind('choose'+i,()=>selectPart(i));
@@ -918,7 +961,7 @@ function renderMixer(){
     volume.value=v;volume.style.setProperty('--vol',v+'%');
     $('level'+i).textContent=v;
     m.innerHTML=icon(p.muted?'quiet':'speaker');m.setAttribute('aria-pressed',p.muted);
-    m.title=(p.muted?'取消静音':'静音')+' · '+toneNames[p.tone];
+    m.title=(p.muted?tr('取消静音','Unmute'):tr('静音','Mute'))+' · '+toneNames[p.tone];
     $('choose'+i).setAttribute('aria-pressed',i===song.active);
     $('strip'+i).classList.toggle('silent',!p.volume||p.muted);
     $('strip'+i).classList.toggle('current',i===song.active);
@@ -940,25 +983,28 @@ function instrumentDialog(i=null){
   let tone=adding?(track.tone==='keys'?'bass':'keys'):src.tone;
   const at=+(position*song.bpm/60).toFixed(4);
   let offset=src.offset;
-  let content=options(toneNames,tone,'picks')+'<p class="listenTip">点乐器试听音色</p>';
+  let content=options(toneNames,tone,'picks')+'<p class="listenTip">'+tr('点乐器试听音色','Tap an instrument to hear it.')+'</p>';
   if(adding){
-    if(track.notes.length)content+='<label class="check"><input id="copyPart" type="checkbox">复制当前'+(range?'选段':'旋律')+'和节奏</label>';
-    if(at>0)content+='<label class="check"><input id="atPlayhead" type="checkbox">从播放位置加入（'+position.toFixed(2)+' 秒）</label>';
+    if(track.notes.length)content+='<label class="check"><input id="copyPart" type="checkbox">'+
+      tr('复制当前'+(range?'选段':'旋律')+'和节奏',range?'Copy selection with rhythm':'Copy melody with rhythm')+'</label>';
+    if(at>0)content+='<label class="check"><input id="atPlayhead" type="checkbox">'+
+      tr('从播放位置加入（','Start at playhead (')+position.toFixed(2)+tr(' 秒）',' s)')+'</label>';
   }else{
-    content+='<div class="offsetLine"><button id="resetOffset">从头进入</button>'+pair('offset')+'</div>';
+    content+='<div class="offsetLine"><button id="resetOffset">'+tr('从头进入','Start at zero')+'</button>'+pair('offset')+'</div>';
   }
-  content+='<div class="dialogActions">'+(!adding&&song.parts.length>1?'<button class="plain" id="drop">移除声部</button>':'')+
-    '<button class="primary" id="setPart">'+(adding?'添加声部':'完成')+'</button></div>';
-  modal(adding?'添加乐器':'声部 '+fmt(i+1)+' · '+toneNames[src.tone],content);
+  content+='<div class="dialogActions">'+(!adding&&song.parts.length>1?'<button class="plain" id="drop">'+tr('移除声部','Remove part')+'</button>':'')+
+    '<button class="primary" id="setPart">'+(adding?tr('添加声部','Add part'):tr('完成','Done'))+'</button></div>';
+  modal(adding?tr('添加乐器','Add instrument'):tr('声部 ','Part ')+fmt(i+1)+' · '+toneNames[src.tone],content);
   choose('picks',k=>{tone=k;Music.hear(track.notes[selected]||baseNote(67),newPart(k))});
   if(!adding){
-    const show=pairFn('offset',.25,offset,0,Math.max(2048,offset+50),v=>'晚 '+(+v.toFixed(2))+' 拍',v=>offset=v);
+    const show=pairFn('offset',.25,offset,0,Math.max(2048,offset+50),v=>
+      tr('晚 '+(+v.toFixed(2))+' 拍','+'+(+v.toFixed(2))+(v===1?' beat':' beats')),v=>offset=v);
     bind('resetOffset',()=>{offset=0;show(0)});
     if(song.parts.length>1)bind('drop',()=>{
       close();commit(()=>{
         const now=song.active;song.parts.splice(i,1);
         focusPart(Math.min(now-(i<now?1:0),song.parts.length-1));
-      });notice('已移除声部，可撤销');
+      });notice(tr('已移除声部，可撤销','Part removed. Undo to restore it.'));
     });
   }
   bind('setPart',()=>{
@@ -968,7 +1014,7 @@ function instrumentDialog(i=null){
       if(clone){p.notes=copy(range?pickedNotes():track.notes);p.shift=track.shift}
       close();
       commit(()=>{song.parts.push(p);focusPart(song.parts.length-1);stacked=true},true,true);
-      notice('已添加'+toneNames[tone]);
+      notice(tr('已添加','Added ')+toneNames[tone]);
     }else{
       close();
       if(tone!==src.tone||offset!==src.offset)commit(()=>{Object.assign(src,{tone,offset});focusPart(i)},true,true);
@@ -978,7 +1024,7 @@ function instrumentDialog(i=null){
 bind('addPart',()=>instrumentDialog());
 bind('stack',()=>{
   if(record||drag)return;
-  if(song.parts.length===1){notice('添加第二件乐器后，即可在同一张画布查看');return}
+  if(song.parts.length===1){notice(tr('添加第二件乐器后，即可在同一张画布查看','Add a second instrument to see both parts.'));return}
   const was=isStack();mode='find';stacked=!was;scrollPos=0;
   reveal(playing>=0?playing:selected);render();
   if(running)showPosition(position,true);
@@ -992,6 +1038,7 @@ function chosen(){
   return range?[clamp(range[0],0,end),clamp(range[1],0,end)]:[clamp(selected,0,end),clamp(selected,0,end)];
 }
 function pickedNotes(){const [a,b]=chosen();return a<0?[]:track.notes.slice(a,b+1)}
+function phraseCount(n,unit='note'){return n+' '+unit+(Number(n)===1?'':'s')}
 function spark(notes,chosenStart=0,chosenEnd=notes.length-1,index=-1,width=170,height=48){
   if(!notes.length)return '';
   let result='',low=127,high=0;
@@ -1011,13 +1058,15 @@ function showClip(){
     $(name).disabled=!n||!!record;
     if(name==='fromN'||name==='toN')$(name).max=n;
   }
-  $('whole').textContent=range?'取消选段':'全选';
-  $('clipSummary').textContent=n?(b-a+1)+' 个音 · '+(+((times[b+1]-times[a]).toFixed(2)))+' 拍':'在画布上写下第一个音';
+  $('whole').textContent=range?tr('取消选段','Deselect'):tr('全选','Select all');
+  const count=b-a+1, beats=n?+(times[b+1]-times[a]).toFixed(2):0;
+  $('clipSummary').textContent=n?tr(count+' 个音 · '+beats+' 拍',phraseCount(count)+' · '+phraseCount(beats,'beat'))
+    :tr('在画布上写下第一个音','Add a note on the canvas');
   $('paste').disabled=!!record||!stash.length;
   $('pasteTail').disabled=!!record;
   $('clipboard').hidden=!stash.length;
   if(stash.length){
-    $('clipLabel').textContent='已复制 '+stash.length+' 个音';
+    $('clipLabel').textContent=tr('已复制 '+stash.length+' 个音',phraseCount(stash.length)+' copied');
     $('clipPreview').innerHTML=spark(stash);
   }
 }
@@ -1033,7 +1082,7 @@ function rememberNotes(notes){
   if(!notes.length)return;
   stash=copy(notes);showClip();
   try{sessionStorage.setItem('ink.clip',JSON.stringify(stash))}catch{}
-  notice('已复制 '+notes.length+' 个音，可切换乐器粘贴');
+  notice(tr('已复制 '+notes.length+' 个音，可切换乐器粘贴',phraseCount(notes.length)+' copied. Paste into any part.'));
 }
 try{const s=JSON.parse(sessionStorage.getItem('ink.clip')||'[]');if(Array.isArray(s))stash=s}catch{}
 bind('copy',()=>rememberNotes(pickedNotes()));
@@ -1055,7 +1104,7 @@ function audition(notes,button,callback){
   if(running)stop(false);
   quietPractice();Music.hush();panel();
   const old=button?.innerHTML;
-  if(button){button.classList.add('listening');button.textContent='停止试听'}
+  if(button){button.classList.add('listening');button.textContent=tr('停止试听','Stop')}
   const part={...track,offset:0,notes,muted:false,volume:track.volume||.8};
   const done=()=>{if(button){button.classList.remove('listening');button.innerHTML=old}stopSnippet=null;if(callback)callback()};
   const cancel=Music.run({bpm:song.bpm,parts:[part]},{rate,done,metronome:()=>metronome});
@@ -1081,7 +1130,7 @@ function decorateSelection(){
 }
 
 function overview(){
-  const key=revision+'-'+song.parts.map(p=>+p.muted).join('')+'-'+song.active;
+  const key=revision+'-'+song.parts.map(p=>+p.muted).join('')+'-'+song.active+'-'+isEnglish();
   if(key===overviewRev)return;
   overviewRev=key;
   const w=1400,h=64,beats=totalTime*song.bpm/60||8;
@@ -1098,7 +1147,8 @@ function overview(){
     }
   });
   const svg=$('overviewSvg');svg.setAttribute('viewBox','0 0 1400 64');svg.setAttribute('preserveAspectRatio','none');svg.innerHTML=out.join('');
-  $('overviewTime').textContent=song.parts.length+' 声部 · '+noteCount(song)+' 个音';
+  const parts=song.parts.length,notes=noteCount(song);
+  $('overviewTime').textContent=tr(parts+' 声部 · '+notes+' 个音',phraseCount(parts,'part')+' · '+phraseCount(notes));
 }
 // Both the native time slider and the visual overview are precise seek surfaces.
 function seekToPointer(e){
@@ -1134,7 +1184,6 @@ const Ideas = (() => {
   const nearest = (rows, p) => rows.reduce((a,b)=>Math.abs(a-p)<=Math.abs(b-p)?a:b);
   const note = (p, span, portion=.83) => ({p, span, len: Math.min(span, Math.max(.001, span*portion))});
   const beats = n => String(+n.toFixed(2));
-  const height = (a,b) => a>b?'高':'低';
 
   // Two uneven four-beat cells produce a phrase with a pulse, even in a long stream.
   function rhythm(){
@@ -1192,16 +1241,19 @@ const Ideas = (() => {
       p=nearest(other,(n.p+far.p)/2);
       const gap=Math.abs(far.p-n.p), change=Math.abs(far.p-p);
       if(change<gap){
-        title='把大跳收小';
-        reason='第 '+(i+1)+' 个音与'+(far===left?'前':'后')+'一个音相差 '+gap+' 个半音。改到相差 '+change+' 个半音，听听是否更顺。';
+        title=tr('把大跳收小','Soften the leap');
+        reason=tr('第 '+(i+1)+' 个音与'+(far===left?'前':'后')+'一个音相差 '+gap+' 个半音。改到相差 '+change+' 个半音，听听是否更顺。',
+          'Note '+(i+1)+' is '+gap+' semitones from the '+(far===left?'previous':'next')+' note. Try a smaller step of '+phraseCount(change,'semitone')+'.');
       }
     }
     if(!reason){
       const repeated=neighbors.some(v=>v.p===n.p);
       const direction=(left??right)?.p>n.p?-1:1;
       p=nearest(other,n.p+direction*2);
-      title=repeated?'让重复音有起伏':'换一个落点';
-      reason=(repeated?'相邻两个音一样高。':'')+'把第 '+(i+1)+' 个音调'+height(p,n.p)+' '+Math.abs(p-n.p)+' 个半音，节奏不变。';
+      title=repeated?tr('让重复音有起伏','Vary a repeated note'):tr('换一个落点','Try a different pitch');
+      const distance=Math.abs(p-n.p);
+      reason=tr((repeated?'相邻两个音一样高。':'')+'把第 '+(i+1)+' 个音调'+(p>n.p?'高':'低')+' '+distance+' 个半音，节奏不变。',
+        (repeated?'Two notes share a pitch. ':'')+(p>n.p?'Raise':'Lower')+' note '+(i+1)+' by '+phraseCount(distance,'semitone')+' and keep the rhythm.');
     }
     return {title,reason,start:i,remove:1,notes:[{...n,p}]};
   }
@@ -1211,10 +1263,12 @@ const Ideas = (() => {
     const shorten=gap<n.span*.28;
     const changed=note(nearest(rows,n.p),n.span,shorten ? .57 : .94);
     const delta=Math.abs(n.len-changed.len);
-    const size=delta<.01?'一点':' '+beats(delta)+' 拍';
+    const size=delta<.01?tr('一点','a little'):tr(' '+beats(delta)+' 拍',phraseCount(beats(delta),'beat'));
+    const last=i===notes.length-1;
     return {
-      title:shorten?'留一点呼吸':i===notes.length-1?'延长尾音':'把声音连起来',
-      reason:'第 '+(i+1)+' 个音占 '+beats(n.span)+' 拍。让它'+(shorten?'提前':'晚')+size+'松开，'+(i===notes.length-1?'改变收尾的余韵。':'后面的音仍在原拍进入。'),
+      title:shorten?tr('留一点呼吸','Leave a little space'):last?tr('延长尾音','Hold the last note'):tr('把声音连起来','Connect the notes'),
+      reason:tr('第 '+(i+1)+' 个音占 '+beats(n.span)+' 拍。让它'+(shorten?'提前':'晚')+size+'松开，'+(last?'改变收尾的余韵。':'后面的音仍在原拍进入。'),
+        'Release note '+(i+1)+' '+size+(shorten?' earlier':' later')+(last?' to change how the phrase ends.':'. The next note stays on the same beat.')),
       start:i,remove:1,notes:[changed]
     };
   }
@@ -1233,9 +1287,12 @@ const Ideas = (() => {
     }
     result[3]=note(p,Math.max(1.5,result[3].span,result[2].span),.96);
     const first=result[0].p;
-    const change=first===last.p?'延续尾音':first>last.p?'往上走':'往下走';
-    const rhythm=tail.length>1?'沿用末尾 '+tail.length+' 个音的节奏感，':'接着第一个音，';
-    return {title:'接一句回应',reason:rhythm+'先'+change+'，最后一个音拉到 '+beats(result[3].span)+' 拍。',start:notes.length,remove:0,notes:result};
+    const change=first===last.p?tr('延续尾音','repeat the last pitch'):first>last.p?tr('往上走','step up'):tr('往下走','step down');
+    const rhythm=tail.length>1?tr('沿用末尾 '+tail.length+' 个音的节奏感，','Echo the rhythm of the last '+tail.length+' notes. First '):tr('接着第一个音，','After the first note, ');
+    const duration=beats(result[3].span);
+    return {title:tr('接一句回应','Answer the phrase'),
+      reason:tr(rhythm+'先'+change+'，最后一个音拉到 '+duration+' 拍。',rhythm+change+', then hold the final note for '+phraseCount(duration,'beat')+'.'),
+      start:notes.length,remove:0,notes:result};
   }
 
   function suggest(notes,rows,selected){
@@ -1249,8 +1306,8 @@ const Ideas = (() => {
         return line.map((n,i)=>({...n,p:steps[Math.min(steps.length-1,start+i)]}));
       };
       return [
-        {title:'从低处起步',reason:'先试四个由低到高的音，听听哪个音适合当开头。',start:0,remove:0,notes:opening(true)},
-        {title:'从高处落下',reason:'用四个音往下走，试试另一种起句。',start:0,remove:0,notes:opening(false)}
+        {title:tr('从低处起步','Start low'),reason:tr('先试四个由低到高的音，听听哪个音适合当开头。','Try four rising notes and listen for a good starting pitch.'),start:0,remove:0,notes:opening(true)},
+        {title:tr('从高处落下','Start high'),reason:tr('用四个音往下走，试试另一种起句。','Try opening with four descending notes.'),start:0,remove:0,notes:opening(false)}
       ];
     }
     const i=Number.isInteger(selected)&&selected>=0&&selected<notes.length?selected:notes.length-1;
@@ -1266,18 +1323,22 @@ function leaveIdeas(){
 }
 const mini=(html='')=>'<svg class="mini" aria-hidden="true" viewBox="0 0 340 64" preserveAspectRatio="none">'+html+'</svg>';
 function ideaTabs(active){
-  return '<div class="ideaTabs"><button id="tips" aria-pressed="'+(active==='tips')+'">修改与续写</button>'+
-         '<button id="arrange" aria-pressed="'+(active==='arrange')+'">全曲改写</button>'+
-         '<button id="roll" aria-pressed="'+(active==='roll')+'">随机漫游</button></div>';
+  return '<div class="ideaTabs"><button id="tips" aria-pressed="'+(active==='tips')+'">'+tr('修改与续写','Suggestions')+'</button>'+
+         '<button id="arrange" aria-pressed="'+(active==='arrange')+'">'+tr('全曲改写','Arrange')+'</button>'+
+         '<button id="roll" aria-pressed="'+(active==='roll')+'">'+tr('随机漫游','Random')+'</button></div>';
 }
 // A listening draft lives only while the inspiration dialog is open.
 // The editor, its seek position and undo history are untouched until adoption.
 let arrangement=null;
-const arrangements={
+const arrangements=localized({
   motif:['保留节奏','沿用每个音的起点和长短，换一条旋律，让各声部在重拍上相合。'],
   groove:['加点切分','让部分音提前或晚一点进入，缩短尾音，给乐器之间留出空隙。'],
   harmony:['改换和声','换一组和弦走向，重新安排各声部的音高和长短。']
-};
+},{
+  motif:['Melody','Keep the timing and length of each note. Change the pitches so the parts harmonize on strong beats.'],
+  groove:['Groove','Shift some notes off the beat and shorten their tails to leave space between parts.'],
+  harmony:['Harmony','Try a new chord progression and adjust pitch and duration in each part.']
+});
 function drawPhrase(part,color,beats){
   const factor=340/beats,marks=[];
   const stride=Math.max(1,Math.ceil(part.notes.length/400));
@@ -1299,7 +1360,7 @@ function arrangeView(){
   const indices=song.parts.map((_,i)=>i).filter(i=>song.parts[i].notes.length);
   const silent=i=>song.parts[i].muted||song.parts[i].volume===0;
   if(!indices.length){
-    box.insertAdjacentHTML('beforeend','<p>先写一句旋律，再让所有乐器一起变化。</p><button id="starter" class="plain">试试灵感开头</button>');
+    box.insertAdjacentHTML('beforeend','<p>'+tr('先写一句旋律，再让所有乐器一起变化。','Write a phrase first, then try variations across all parts.')+'</p><button id="starter" class="plain">'+tr('试试灵感开头','Try a suggested opening')+'</button>');
     bind('starter',showTips);return;
   }
   const audible=indices.some(i=>!silent(i));
@@ -1310,17 +1371,17 @@ function arrangeView(){
     '<div id="arrangeStyles">'+Object.entries(arrangements).map(([id,[name]])=>
       '<button data-style="'+id+'" id="style-'+id+'">'+name+'</button>').join('')+'</div>'+
     '<p id="arrangeExplain"></p>'+
-    '<div class="arrangeHead"><b id="arrangeCount"></b><button id="selectParts">全选</button></div>'+
+    '<div class="arrangeHead"><b id="arrangeCount"></b><button id="selectParts"></button></div>'+
     '<div id="arrangeRows">'+indices.map(i=>'<div class="arrangeRow" style="--voice:'+paint(i)+'">'+
-      '<label><input id="vary'+i+'" type="checkbox" aria-label="改写 '+suffix(i)+'"><span>'+toneNames[song.parts[i].tone]+
-      (silent(i)?'<small>静音</small>':'')+'</span></label>'+
+      '<label><input id="vary'+i+'" type="checkbox" aria-label="'+tr('改写 ','Vary part ')+suffix(i)+'"><span>'+toneNames[song.parts[i].tone]+
+      (silent(i)?'<small>'+tr('静音','Muted')+'</small>':'')+'</span></label>'+
       '<div class="variantGrid"><svg viewBox="0 0 340 42" preserveAspectRatio="none" aria-hidden="true">'+
       drawPhrase(song.parts[i],'#c9beaf',beats)+'<g id="newNotes'+i+'"></g></svg></div>'+
-      '<button id="grab'+i+'" aria-label="复制改写后的 '+suffix(i)+'" title="复制这一轨的改写">'+icon('copy')+'</button></div>').join('')+
+      '<button id="grab'+i+'" aria-label="'+tr('复制改写后的 ','Copy variation for part ')+suffix(i)+'" title="'+tr('复制这一轨的改写','Copy this variation')+'">'+icon('copy')+'</button></div>').join('')+
     '</div><div id="arrangeHint" role="status"></div>'+
-    '<div class="arrangePosition"><output id="arrangeAt"></output><input type="range" min="0" max="'+totalTime+'" step="any" id="arrangeSeek" aria-label="拖动合奏试听位置"><span>'+timerLabel(totalTime)+'</span></div>'+
+    '<div class="arrangePosition"><output id="arrangeAt"></output><input type="range" min="0" max="'+totalTime+'" step="any" id="arrangeSeek" aria-label="'+tr('拖动合奏试听位置','Seek in arrangement preview')+'"><span>'+timerLabel(totalTime)+'</span></div>'+
     '<div id="compare"><button id="listenSource" class="plain"></button><button id="listenDraft" class="plain"></button></div>'+
-    '<div class="dialogActions"><button class="plain" id="anotherDraft">换一版</button><button class="primary" id="adoptDraft">一键采纳全曲</button></div>');
+    '<div class="dialogActions"><button class="plain" id="anotherDraft">'+tr('换一版','Try again')+'</button><button class="primary" id="adoptDraft"></button></div>');
   const slider=$('arrangeSeek'),rows=$('arrangeRows'),clock=$('arrangeAt');
   function updateClock(value){
     state.time=clamp(value,0,totalTime);
@@ -1330,9 +1391,9 @@ function arrangeView(){
   }
   const previewSong=()=>({...song,parts:song.parts.map((p,i)=>state.selected.has(i)?state.draft.parts[i]:p)});
   function controls(){
-    for(const [id,label] of [['listenSource','听原曲'],['listenDraft','听改写']]){
+    for(const [id,label] of [['listenSource',tr('听原曲','Original')],['listenDraft',tr('听改写','Variation')]]){
       const button=$(id),active=state.playing===id;
-      button.innerHTML=icon(active?'pause':'play')+(active?'暂停':label);
+      button.innerHTML=icon(active?'pause':'play')+(active?tr('暂停','Pause'):label);
       button.setAttribute('aria-pressed',active);
       button.disabled=!audible||(id==='listenDraft'&&!state.selected.size);
     }
@@ -1353,9 +1414,10 @@ function arrangeView(){
     const all=state.selected.size===indices.length;
     $('arrangeExplain').textContent=arrangements[state.style][1];
     for(const b of $('arrangeStyles').children)b.setAttribute('aria-pressed',b.dataset.style===state.style);
-    $('arrangeCount').textContent='改写 '+state.selected.size+' / '+indices.length+' 个声部';
-    $('selectParts').textContent=all?'取消全选':'全选';
-    $('adoptDraft').textContent=all?'一键采纳全曲':'采纳所选声部';
+    const count=state.selected.size+' / '+indices.length;
+    $('arrangeCount').textContent=tr('改写 '+count+' 个声部','Parts · '+count);
+    $('selectParts').textContent=all?tr('取消全选','Deselect all'):tr('全选','Select all');
+    $('adoptDraft').textContent=all?tr('一键采纳全曲','Apply all'):tr('采纳所选声部','Apply selected');
     $('adoptDraft').disabled=!state.selected.size;
     for(const i of indices){
       const checked=state.selected.has(i);
@@ -1363,8 +1425,10 @@ function arrangeView(){
       $('newNotes'+i).innerHTML=checked?drawPhrase(state.draft.parts[i],paint(i),beats):'';
       $('grab'+i).disabled=!checked;
     }
-    const note=indices.length<song.parts.length?'空轨不变。':'';
-    $('arrangeHint').textContent=audible?'灰色是原曲，彩色是改写。取消勾选可保留原声部。'+note:'当前全部静音，可返回乐器栏打开声音。';
+    const note=indices.length<song.parts.length?tr('空轨不变。',' Empty parts stay empty.'):'';
+    $('arrangeHint').textContent=audible?
+      tr('灰色是原曲，彩色是改写。取消勾选可保留原声部。','Gray shows the original. Color shows the variation. Uncheck a part to keep it as written.')+note:
+      tr('当前全部静音，可返回乐器栏打开声音。','All parts are silent. Unmute a part or raise its volume in the instrument panel.');
     updateClock(state.time);controls();
   }
   function refresh(action){
@@ -1390,7 +1454,7 @@ function arrangeView(){
     $('vary'+i).onchange=e=>refresh(()=>{if(e.target.checked)state.selected.add(i);else state.selected.delete(i)});
     bind('grab'+i,()=>{
       rememberNotes(state.draft.parts[i].notes);
-      $('arrangeHint').textContent='已复制 '+suffix(i)+' 的改写，可粘贴到任一声部。';
+      $('arrangeHint').textContent=tr('已复制 '+suffix(i)+' 的改写，可粘贴到任一声部。','Copied the variation for '+suffix(i)+'. Paste it into any part.');
     });
   }
   bind('selectParts',()=>refresh(()=>{state.selected=new Set(state.selected.size===indices.length?[]:indices)}));
@@ -1412,8 +1476,8 @@ function arrangeView(){
       song.parts=next.parts;
       tapped=false;mode='find';stacked=song.parts.length>1;
       reveal(selected);emptyPitch=song.parts[song.active].notes[selected]?.p??67;
-    },true,true,'全曲改写前');
-    notice('已改写 '+count+' 个声部，可一次撤销');
+    },true,true,'全曲改写前'); // Stable checkpoint key. Versions localizes it for display.
+    notice(tr('已改写 '+count+' 个声部，可一次撤销','Updated '+phraseCount(count,'part')+'. Undo restores the original.'));
   });
   if(!state.draft)generate(state.style);
   paintDraft();
@@ -1422,13 +1486,16 @@ function arrangeView(){
 function showTips(){
   stopRandom();endSnippet();
   const ideas=Ideas.suggest(track.notes,useRows(),selected);
-  box.innerHTML=ideaTabs('tips')+'<p class="subtle">'+toneNames[track.tone]+(track.notes.length?' · 选中第 '+(selected+1)+' 个音':' · 试试这两个开头')+'</p>'+
+  const hint=track.notes.length?tr('选中第 '+(selected+1)+' 个音','Note '+(selected+1)+' selected'):tr('试试这两个开头','Try these openings');
+  box.innerHTML=ideaTabs('tips')+'<p class="subtle">'+toneNames[track.tone]+' · '+hint+'</p>'+
     ideas.map((tip,i)=>{
       const left=track.notes.slice(Math.max(tip.start-3,0),tip.start);
       const preview=left.concat(tip.notes,track.notes.slice(tip.start+tip.remove,tip.start+tip.remove+3));
       return '<section class="tip"><h3>'+tip.title+'</h3><p>'+tip.reason+'</p>'+
       mini(spark(preview,left.length,left.length+tip.notes.length-1,-1,340,64))+
-      '<div class="tipButtons">'+(track.notes.length?'<button id="orig'+i+'">听原句</button>':'')+'<button id="try'+i+'">听示例</button><button id="keep'+i+'">复制</button><button class="primary" id="apply'+i+'">'+(tip.remove?'采纳':'采纳并续写')+'</button></div></section>';
+      '<div class="tipButtons">'+(track.notes.length?'<button id="orig'+i+'">'+tr('听原句','Original')+'</button>':'')+
+      '<button id="try'+i+'">'+tr('听示例','Preview')+'</button><button id="keep'+i+'">'+tr('复制','Copy')+'</button>'+
+      '<button class="primary" id="apply'+i+'">'+(tip.remove?tr('采纳','Apply'):tr('采纳并续写','Append'))+'</button></div></section>';
     }).join('');
   bind('roll',()=>randomView(true));bind('arrange',arrangeView);
   ideas.forEach((tip,i)=>{
@@ -1437,14 +1504,14 @@ function showTips(){
     const preview=before.concat(tip.notes,after);
     if($('orig'+i))bind('orig'+i,()=>audition(before.concat(track.notes.slice(tip.start,tip.start+tip.remove),after),$('orig'+i)));
     bind('try'+i,()=>audition(preview,$('try'+i)));
-    bind('keep'+i,()=>{rememberNotes(tip.notes);$('keep'+i).textContent='已复制'});
-    bind('apply'+i,()=>{close();insertClip(tip.notes,tip.start,tip.remove);notice('已采纳，可撤销')});
+    bind('keep'+i,()=>{rememberNotes(tip.notes);$('keep'+i).textContent=tr('已复制','Copied')});
+    bind('apply'+i,()=>{close();insertClip(tip.notes,tip.start,tip.remove);notice(tr('已采纳，可撤销','Applied. You can undo this change.'))});
   });
   md.scrollTop=0;
 }
 bind('idea',()=>{
   if(drag||record)return;
-  modal('灵感','',leaveIdeas);md.classList.add('ideasDialog');
+  modal(tr('灵感','Ideas'),'',leaveIdeas);md.classList.add('ideasDialog');
   showTips();
 });
 function randomView(start=false){
@@ -1452,8 +1519,8 @@ function randomView(start=false){
   if(!randomSession)randomSession={history:[],pending:[],events:[],timer:0};
   box.innerHTML=ideaTabs('roll')+
     '<div class="wander"><h3>'+toneNames[track.tone]+' · '+song.bpm+' BPM</h3><p id="wanderStatus"></p>'+mini()+
-    '<p>旋律会一直接着写。听到喜欢的部分，点「采纳」回选任意一段。</p></div>'+
-    '<div class="dialogActions"><button id="runRoll" class="plain">继续播放</button><button id="take" class="primary">采纳</button></div>';
+    '<p>'+tr('旋律会一直接着写。听到喜欢的部分，点「采纳」回选任意一段。','The melody keeps going until you pause. Choose Keep to select any passage you heard.')+'</p></div>'+
+    '<div class="dialogActions"><button id="runRoll" class="plain"></button><button id="take" class="primary">'+tr('采纳','Keep')+'</button></div>';
   bind('tips',showTips);bind('arrange',arrangeView);
   bind('runRoll',()=>{if(randomSession.timer){stopRandom();renderRoll()}else beginRoll()});
   bind('take',()=>{stopRandom();pickTake()});
@@ -1463,9 +1530,9 @@ function renderRoll(){
   const r=randomSession;
   if(!r||!$('wanderStatus'))return;
   const n=r.history.length,now=r.history.slice(-18);
-  $('wanderStatus').textContent=(r.timer?'正在播放':'已暂停')+' · 已听 '+n+' 个音';
+  $('wanderStatus').textContent=(r.timer?tr('正在播放','Playing'):tr('已暂停','Paused'))+' · '+tr('已听 '+n+' 个音',phraseCount(n)+' played');
   box.querySelector('.mini').innerHTML=spark(now,0,now.length-1,now.length-1,340,64);
-  $('take').disabled=!n;$('runRoll').textContent=r.timer?'暂停':'继续播放';
+  $('take').disabled=!n;$('runRoll').textContent=r.timer?tr('暂停','Pause'):tr('继续播放','Resume');
 }
 function collectPlayed(r){
   const now=r.context.currentTime;
@@ -1506,19 +1573,24 @@ function pickTake(){
   const notes=randomSession.history,n=notes.length;
   if(!n){randomView();return}
   let a=Math.max(0,n-8),b=n-1;
-  box.innerHTML='<h3>保留哪一段？</h3><p>已听过的 '+n+' 个音都在这里。拖动两端选段，或直接输入音符编号。</p>'+
+  box.innerHTML='<h3>'+tr('保留哪一段？','Which passage should we keep?')+'</h3><p>'+
+    tr('已听过的 '+n+' 个音都在这里。拖动两端选段，或直接输入音符编号。','You heard '+phraseCount(n)+'. Drag the sliders or enter note numbers to select a passage.')+'</p>'+
     '<div id="takeGraphic">'+mini()+'</div>'+
-    ['开始','结束'].map((v,k)=>'<label class="bound">'+v+'<input type="range" id="r'+k+'" min="1" max="'+n+'" step="1" aria-label="拖动'+v+'音符"><input type="number" class="narrow" id="n'+k+'" min="1" max="'+n+'" step="1" aria-label="'+v+'音符编号"></label>').join('')+
-    '<div class="shortcuts"><button id="last4">最近 4 音</button><button id="last8">最近 8 音</button><button id="allTake">选全部</button></div>'+
-    '<p id="takeLabel"></p><div class="tipButtons"><button id="testTake">试听选段</button><button id="copyTake">复制</button><button class="primary" id="join">加到末尾</button></div>'+
-    '<button class="plain" id="continueRoll">继续随机播放</button>';
+    [tr('开始','Start'),tr('结束','End')].map((v,k)=>'<label class="bound">'+v+
+      '<input type="range" id="r'+k+'" min="1" max="'+n+'" step="1" aria-label="'+tr('拖动'+v+'音符',v+' note')+'">'+
+      '<input type="number" class="narrow" id="n'+k+'" min="1" max="'+n+'" step="1" aria-label="'+tr(v+'音符编号',v+' note number')+'"></label>').join('')+
+    '<div class="shortcuts"><button id="last4">'+tr('最近 4 音','Last 4')+'</button><button id="last8">'+tr('最近 8 音','Last 8')+'</button><button id="allTake">'+tr('选全部','Select all')+'</button></div>'+
+    '<p id="takeLabel"></p><div class="tipButtons"><button id="testTake">'+tr('试听选段','Preview')+'</button><button id="copyTake"></button><button class="primary" id="join">'+tr('加到末尾','Append')+'</button></div>'+
+    '<button class="plain" id="continueRoll">'+tr('继续随机播放','Resume random playback')+'</button>';
   const chosenTake=()=>notes.slice(a,b+1);
   const update=()=>{
     endSnippet();
     $('r0').value=$('n0').value=a+1;$('r1').value=$('n1').value=b+1;
-    $('copyTake').textContent='复制';
+    $('copyTake').textContent=tr('复制','Copy');
     const beats=chosenTake().reduce((t,v)=>t+v.span,0);
-    $('takeLabel').textContent='第 '+(a+1)+' 至 '+(b+1)+' 个音 · 共 '+(b-a+1)+' 个音 · '+(beats*60/song.bpm).toFixed(1)+' 秒';
+    const seconds=(beats*60/song.bpm).toFixed(1);
+    $('takeLabel').textContent=tr('第 '+(a+1)+' 至 '+(b+1)+' 个音 · 共 '+(b-a+1)+' 个音 · '+seconds+' 秒',
+      (a===b?'Note '+(a+1):'Notes '+(a+1)+'–'+(b+1)+' · '+phraseCount(b-a+1))+' · '+seconds+' s');
     box.querySelector('.mini').innerHTML='<rect x="'+(a/n*340)+'" y="0" width="'+((b-a+1)/n*340)+'" height="64" fill="'+paint(song.active)+'16"/>'+spark(notes,a,b,-1,340,64);
   };
   for(const k of [0,1]){
@@ -1530,10 +1602,10 @@ function pickTake(){
     $('r'+k).oninput=change;$('n'+k).onchange=change;
   }
   bind('testTake',()=>audition(chosenTake(),$('testTake')));
-  bind('copyTake',()=>{rememberNotes(chosenTake());$('copyTake').textContent='已复制'});
+  bind('copyTake',()=>{rememberNotes(chosenTake());$('copyTake').textContent=tr('已复制','Copied')});
   bind('join',()=>{
     const chunk=chosenTake();close();
-    insertClip(chunk,track.notes.length);notice('已加入 '+chunk.length+' 个音，可撤销');
+    insertClip(chunk,track.notes.length);notice(tr('已加入 '+chunk.length+' 个音，可撤销','Added '+phraseCount(chunk.length)+'. You can undo this change.'));
   });
   bind('continueRoll',()=>randomView(true));
   for(const k of [4,8])bind('last'+k,()=>{a=Math.max(n-k,0);b=n-1;update()});
@@ -1730,7 +1802,7 @@ function moveAllHead() {
   $('playhead')?.setAttribute('d',visible ? 'M'+x+' 0V'+(grid.h-24)+' M'+(x-5)+' 0h10l-5 7z' : '');
 }
 
-function pair(id){return '<div class="pair"><button aria-label="减少" id="'+id+'Dec">−</button><output id="'+id+'Val"></output><button aria-label="增加" id="'+id+'Inc">＋</button></div>'}
+function pair(id){return '<div class="pair"><button aria-label="'+tr('减少','Decrease')+'" id="'+id+'Dec">−</button><output id="'+id+'Val"></output><button aria-label="'+tr('增加','Increase')+'" id="'+id+'Inc">＋</button></div>'}
 function pairFn(id,step,initial,minimum,maximum,fmtValue,cb){
   const refresh=delta=>{
     const v=Number(clamp(initial+delta,minimum,maximum).toFixed(4));
@@ -1742,8 +1814,8 @@ function pairFn(id,step,initial,minimum,maximum,fmtValue,cb){
 }
 bind('settings',()=>{
   let scale=track.scale,shift=track.shift;
-  modal('找音设置',options(scaleNames,scale,'scales')+'<p id="scaleInfo"></p><label class="check"><input id="labels" type="checkbox">在左侧显示音名</label><b>当前声部升降调</b>'+pair('pitch')+'<p>每次调整半音，保持旋律的起伏不变。</p>'+done);
-  const info=()=>{$('scaleInfo').textContent=({simple:'音的选择更少，适合随手试。',natural:'用白键上的音，适合大多数简单旋律。',all:'加上黑键，找更细微的音高差。'})[scale]+' 已写下的音会保留。'};
+  modal(tr('找音设置','Pitch settings'),options(scaleNames,scale,'scales')+'<p id="scaleInfo"></p><label class="check"><input id="labels" type="checkbox">'+tr('在左侧显示音名','Show note names on the left')+'</label><b>'+tr('当前声部升降调','Transpose this part')+'</b>'+pair('pitch')+'<p>'+tr('每次调整半音，保持旋律的起伏不变。','Move all notes up or down in semitones.')+'</p>'+done());
+  const info=()=>{$('scaleInfo').textContent=({simple:tr('音的选择更少，适合随手试。','Try a smaller set of notes to get started.'),natural:tr('用白键上的音，适合大多数简单旋律。','Use the white keys for simple melodies.'),all:tr('加上黑键，找更细微的音高差。','Include black keys for smaller pitch changes.')})[scale]+tr(' 已写下的音会保留。',' Existing notes stay in place.')};
   $('labels').checked=showNames;info();
   choose('scales',x=>{scale=x;info()});
   pairFn('pitch',1,shift,-12,12,v=>(v>0?'+':'')+v,v=>{shift=v;Music.hear(track.notes[selected]||baseNote(60),{...track,shift})});
@@ -1766,35 +1838,35 @@ function tempoDialog(fromAlignment=false){
   const hint=pulseHint(), chosenRange=range?.slice();
   let value=fromAlignment&&hint?hint.bpm:current,taps=[],lockTime=true;
   const recommendation=hint?
-    '<div id="reference"><div><b>推荐 '+hint.bpm+' BPM</b><small>根据当前声部的 '+hint.count+' 个起音估算'+(hint.confidence==='low'?'，仅供参考':'')+'</small></div>'+
-    '<button id="useTempo" class="plain">采用推荐</button></div>':
-    '<p id="noHint">'+(track.notes.length<4?'在当前声部敲出至少 4 个音，就能估算速度。':'这段节奏较自由，试试跟着心里的拍子点几下。')+'</p>';
-  modal('速度与节拍器',
-    (has?options({keep:'保持原速',speed:'整曲变速'},'keep','speedMode'):'')+
+    '<div id="reference"><div><b>'+tr('推荐 ','Suggested ')+hint.bpm+' BPM</b><small>'+tr('根据当前声部的 '+hint.count+' 个起音估算','Based on '+hint.count+' note starts in this part')+(hint.confidence==='low'?tr('，仅供参考',' (rough estimate)'):'')+'</small></div>'+
+    '<button id="useTempo" class="plain">'+tr('采用推荐','Use estimate')+'</button></div>':
+    '<p id="noHint">'+(track.notes.length<4?tr('在当前声部敲出至少 4 个音，就能估算速度。','Tap at least 4 notes in this part to estimate the tempo.'):tr('这段节奏较自由，试试跟着心里的拍子点几下。','The timing varies. Tap along to set the beat.'))+'</p>';
+  modal(tr('速度与节拍器','Tempo and metronome'),
+    (has?options({keep:tr('保持原速','Keep timing'),speed:tr('整曲变速','Change speed')},'keep','speedMode'):'')+
     recommendation+pair('speed')+
-    '<input id="speed" type="range" min="40" max="220" aria-label="每分钟拍数">'+
-    '<div class="speedTools"><button id="tapSpeed" class="plain">手动打拍</button><button id="resetSpeed" class="plain">还原 '+current+' BPM</button></div>'+
+    '<input id="speed" type="range" min="40" max="220" aria-label="'+tr('每分钟拍数','Beats per minute')+'">'+
+    '<div class="speedTools"><button id="tapSpeed" class="plain">'+tr('手动打拍','Tap tempo')+'</button><button id="resetSpeed" class="plain">'+tr('还原 ','Reset to ')+current+' BPM</button></div>'+
     '<p id="tempoEffect"></p>'+
     (has?'<div id="testPulse" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'+
-      '<button class="plain" id="testTempo">'+icon('play')+'带节拍器试听</button>':'')+
-    '<button class="primary" id="done">'+(fromAlignment?'完成，返回对拍':'完成')+'</button>',
+      '<button class="plain" id="testTempo">'+icon('play')+tr('带节拍器试听','Preview with metronome')+'</button>':'')+
+    '<button class="primary" id="done">'+(fromAlignment?tr('完成，返回对拍','Done and return to Align'):tr('完成','Done'))+'</button>',
     endSnippet);
   function describe(){
     const time=totalTime*(lockTime?1:current/value);
-    $('tempoEffect').textContent=!has?'设置新作品的起始速度。':lockTime?
-      '只换节拍器和拍线。所有声部的起音和音长不变，全曲 '+time.toFixed(2)+' 秒。':
-      '所有声部一起变速。全曲从 '+totalTime.toFixed(2)+' 秒变为 '+time.toFixed(2)+' 秒。';
+    $('tempoEffect').textContent=!has?tr('设置新作品的起始速度。','Choose a starting tempo for this project.'):lockTime?
+      tr('只换节拍器和拍线。所有声部的起音和音长不变，全曲 '+time.toFixed(2)+' 秒。','Only the metronome and grid change. All notes keep their timing. Total length stays at '+time.toFixed(2)+' s.'):
+      tr('所有声部一起变速。全曲从 '+totalTime.toFixed(2)+' 秒变为 '+time.toFixed(2)+' 秒。','All parts change speed together. Total length goes from '+totalTime.toFixed(2)+' s to '+time.toFixed(2)+' s.');
     $('resetSpeed').disabled=value===current;
     if(hint){
       const picked=value===hint.bpm&&lockTime;
-      $('useTempo').textContent=picked?'已选用':'采用推荐';
+      $('useTempo').textContent=picked?tr('已选用','In use'):tr('采用推荐','Use estimate');
       $('useTempo').disabled=picked;
     }
     if(has)for(const b of $('speedMode').children)b.setAttribute('aria-pressed',b.dataset.val===(lockTime?'keep':'speed'));
   }
   function set(v,keepTaps=false){
     endSnippet();
-    if(!keepTaps){taps=[];$('tapSpeed').textContent='手动打拍'}
+    if(!keepTaps){taps=[];$('tapSpeed').textContent=tr('手动打拍','Tap tempo')}
     value=v;$('speed').value=v;setPair(v);describe();
   }
   const setPair=pairFn('speed',1,value,40,220,v=>v+' BPM',v=>set(v));
@@ -1808,7 +1880,7 @@ function tempoDialog(fromAlignment=false){
     if(taps.length&&now-taps.at(-1)>1850)taps=[];
     taps.push(now);if(taps.length>6)taps.shift();
     if(taps.length>1)set(clamp(Math.round(60000*(taps.length-1)/(now-taps[0])),40,220),true);
-    $('tapSpeed').textContent='已敲 '+taps.length+' 下';Music.hear({p:72},track);
+    $('tapSpeed').textContent=tr('已敲 '+taps.length+' 下',taps.length+(taps.length===1?' tap':' taps'));Music.hear({p:72},track);
   });
   const draft=()=>lockTime?Tempo.regrid(song,value):{...song,bpm:value};
   if(has)bind('testTempo',()=>{
@@ -1829,7 +1901,7 @@ function tempoDialog(fromAlignment=false){
         else{position*=current/value;cue*=current/value}
         song.bpm=value;range=chosenRange;reveal(selected);
       },true,true,lockTime?'更换节拍器速度前':'整曲变速前');
-      notice(lockTime?'节拍器 '+value+' BPM，原速不变':'整曲已调整为 '+value+' BPM');
+      notice(lockTime?tr('节拍器 '+value+' BPM，原速不变','Metronome set to '+value+' BPM · timing unchanged'):tr('整曲已调整为 '+value+' BPM','Project speed set to '+value+' BPM'));
     }
     if(fromAlignment)timingDialog();
     else if(resume)play();
@@ -1841,9 +1913,9 @@ bind('edit',()=>{
   if(selected<0)return;
   const n=copy(track.notes[selected]),rows=useRows();
   const idx=rows.indexOf(n.p);let gap=n.span-n.len;
-  modal('第 '+(selected+1)+' 个音','<b>音高</b>'+pair('p')+'<b>发声时长</b>'+pair('dur')+'<b>之后停顿</b>'+pair('gap')+'<button id="duplicate" class="plain">在后面加一个相同的音</button>'+done);
+  modal(tr('第 '+(selected+1)+' 个音','Note '+(selected+1)),'<b>'+tr('音高','Pitch')+'</b>'+pair('p')+'<b>'+tr('发声时长','Duration')+'</b>'+pair('dur')+'<b>'+tr('之后停顿','Rest after note')+'</b>'+pair('gap')+'<button id="duplicate" class="plain">'+tr('在后面加一个相同的音','Duplicate note')+'</button>'+done());
   pairFn('p',1,idx,0,rows.length-1,v=>label(rows[v]),v=>{n.p=rows[v];Music.hear(n,track)});
-  const beatValue=v=>(+v.toFixed(2))+' 拍';
+  const beatValue=v=>(+v.toFixed(2))+tr(' 拍',+v.toFixed(2)===1?' beat':' beats');
   pairFn('dur',.25,n.len,.1,Math.max(6,n.len),beatValue,v=>{n.len=v});
   pairFn('gap',.25,gap,0,Math.max(4,gap),beatValue,v=>gap=v);
   function update(duplicate){
@@ -1857,7 +1929,7 @@ bind('edit',()=>{
   bind('duplicate',()=>update(true));bind('done',()=>update(false));
 });
 bind('rename',()=>{
-  modal('给旋律起个名字','<input aria-label="作品名称" id="titleInput" type="text" maxlength="32" autocomplete="off">'+done);
+  modal(tr('给旋律起个名字','Name your melody'),'<input aria-label="'+tr('作品名称','Project name')+'" id="titleInput" type="text" maxlength="32" autocomplete="off">'+done());
   const input=$('titleInput');input.value=song.title;input.focus();input.select();
   function confirm(){
     let name=input.value.trim();if(!name){input.focus();return}
@@ -1878,7 +1950,7 @@ function listenDraft(button,score,from=0,click=()=>false,onTime=()=>{},previewRa
   if(same)return;
   const label=button.innerHTML;
   button.classList.add('listening');
-  button.innerHTML=icon('pause')+'暂停';
+  button.innerHTML=icon('pause')+tr('暂停','Pause');
   const finish=()=>{
     stopSnippet=null;
     button.classList.remove('listening');
@@ -1892,44 +1964,44 @@ function timingDialog(){
   const partIndex=track.notes.length?song.active:song.parts.findIndex(p=>p.notes.length);
   const src=song.parts[partIndex], unit=60/song.bpm, ms=1000*unit;
   const region=track.notes.length&&range?chosen():null;
-  const choices={...(region?{selection:'选段'}:{}),...(track.notes.length?{track:'当前声部'}:{}),...(song.parts.length>1?{all:'全部声部'}:{})};
+  const choices={...(region?{selection:tr('选段','Selection')}:{}),...(track.notes.length?{track:tr('当前声部','This part')}:{}),...(song.parts.length>1?{all:tr('全部声部','All parts')}:{})};
   let scope=region?'selection':track.notes.length?'track':'all';
   let idx=clamp(selected,0,src.notes.length-1), manual=false;
   let gridStep,amount,autoResult,manualDraft=copy(song),manualBase,manualDelta=0;
   let shown,draftStarts,windowStart,windowEnd,listenBeat,limit,refocus=true;
-  const gridOptions=[['整拍',1],['半拍',.5],['三连音',1/3],['1/4 拍',.25]];
+  const gridOptions=[[tr('整拍','1 beat'),1],[tr('半拍','½ beat'),.5],[tr('三连音','Triplet'),1/3],[tr('1/4 拍','¼ beat'),.25]];
   const starts=allStarts[partIndex];
   const original=song, hint=pulseHint();
   const offerBpm=hint&&hint.confidence!=='low'&&Math.abs(hint.bpm-song.bpm)>=3;
-  modal('对齐节拍',
-    options({auto:'智能对齐',hand:'手动微调'},'auto','timingMode')+
+  modal(tr('对齐节拍','Align to beat'),
+    options({auto:tr('智能对齐','Auto'),hand:tr('手动微调','Manual')},'auto','timingMode')+
     '<div id="autoSetup" class="timingSetup">'+
-      (offerBpm?'<button id="checkPulse">先试听推荐速度 '+hint.bpm+' BPM　›</button>':'')+
+      (offerBpm?'<button id="checkPulse">'+tr('先试听推荐速度 ','Preview suggested tempo ')+hint.bpm+' BPM ›</button>':'')+
       (Object.keys(choices).length>1?options(choices,scope,'timingScope'):'')+
-      '<div class="qLine"><b>每格时长</b><button id="suggestGrid">恢复智能推荐</button></div>'+
+      '<div class="qLine"><b>'+tr('每格时长','Grid')+'</b><button id="suggestGrid">'+tr('恢复智能推荐','Reset to suggested')+'</button></div>'+
       options(Object.fromEntries(gridOptions.map(([name],i)=>['g'+i,name])),'','timingGrid')+
-      '<div class="qLine"><label for="amount">对齐力度</label><input id="amount" type="range" min="0" max="100" step="1"><output id="percent" for="amount"></output></div>'+
+      '<div class="qLine"><label for="amount">'+tr('对齐力度','Strength')+'</label><input id="amount" type="range" min="0" max="100" step="1"><output id="percent" for="amount"></output></div>'+
       '<p id="why"></p>'+
     '</div>'+
     '<div id="handSetup" class="timingSetup" hidden>'+
-      '<div class="qLine"><button id="earlierNote" class="plain" aria-label="上一个音">'+icon('prior')+'</button>'+
-      '<label id="handIndex">第 <input id="noteIndex" type="number" aria-label="微调第几个音" min="1" max="'+src.notes.length+'"> 个音</label>'+
-      '<button id="laterNote" class="plain" aria-label="下一个音">'+icon('next')+'</button></div>'+
+      '<div class="qLine"><button id="earlierNote" class="plain" aria-label="'+tr('上一个音','Previous note')+'">'+icon('prior')+'</button>'+
+      '<label id="handIndex">'+tr('第 ','Note ')+'<input id="noteIndex" type="number" aria-label="'+tr('微调第几个音','Note number')+'" min="1" max="'+src.notes.length+'">'+tr(' 个音','')+'</label>'+
+      '<button id="laterNote" class="plain" aria-label="'+tr('下一个音','Next note')+'">'+icon('next')+'</button></div>'+
       '<div class="qLine"><b id="handPitch"></b><output id="handOffset" for="nudge"></output></div>'+
-      '<div class="qLine"><button id="preNudge" class="plain">提前</button><input id="nudge" type="range" aria-label="手动调整起音毫秒数" step="1"><button id="postNudge" class="plain">推迟</button></div>'+
-      '<p>拖动滑杆，或每次移动 10 毫秒。相邻音的起点不动，可连续调整多个音。</p>'+
+      '<div class="qLine"><button id="preNudge" class="plain">'+tr('提前','Earlier')+'</button><input id="nudge" type="range" aria-label="'+tr('手动调整起音毫秒数','Adjust note start in milliseconds')+'" step="1"><button id="postNudge" class="plain">'+tr('推迟','Later')+'</button></div>'+
+      '<p>'+tr('拖动滑杆，或每次移动 10 毫秒。相邻音的起点不动，可连续调整多个音。','Drag the slider or nudge by 10 ms. Move as many notes as you like. Other notes stay in place.')+'</p>'+
     '</div>'+
-    '<div id="timingFigure"><svg id="timingMap" viewBox="0 0 410 84" aria-label="对齐前后起音对比"></svg><i id="listenLine" hidden></i></div>'+
+    '<div id="timingFigure"><svg id="timingMap" viewBox="0 0 410 84" aria-label="'+tr('对齐前后起音对比','Note starts before and after alignment')+'"></svg><i id="listenLine" hidden></i></div>'+
     '<div id="timingNav" hidden>'+
-      '<button id="timingPrev" aria-label="查看前一段">'+icon('prior')+'</button>'+
-      '<input id="timingSeek" type="range" min="0" step="1" aria-label="移动节拍预览" aria-controls="timingMap">'+
+      '<button id="timingPrev" aria-label="'+tr('查看前一段','Previous section')+'">'+icon('prior')+'</button>'+
+      '<input id="timingSeek" type="range" min="0" step="1" aria-label="'+tr('移动节拍预览','Scroll through beats')+'" aria-controls="timingMap">'+
       '<span id="timingRange"></span>'+
-      '<button id="timingNext" aria-label="查看后一段">'+icon('next')+'</button>'+
+      '<button id="timingNext" aria-label="'+tr('查看后一段','Next section')+'">'+icon('next')+'</button>'+
     '</div>'+
     '<div id="timingStats" role="status"></div>'+
-    '<div class="qLine" id="timingChecks"><label><input type="checkbox" id="previewClick" checked>试听带节拍器</label><label id="tailLabel"><input id="snapTail" type="checkbox">对齐音尾</label><button id="handClear" hidden>重置微调</button></div>'+
-    '<div class="qButtons"><button class="plain" id="beforeTime">'+icon('play')+'听原版</button><button class="plain" id="afterTime">'+icon('play')+'听调整后</button></div>'+
-    '<button class="primary" id="applyTiming">应用调整</button>',endSnippet);
+    '<div class="qLine" id="timingChecks"><label><input type="checkbox" id="previewClick" checked>'+tr('试听带节拍器','Metronome')+'</label><label id="tailLabel"><input id="snapTail" type="checkbox">'+tr('对齐音尾','Align ends')+'</label><button id="handClear" hidden>'+tr('重置微调','Reset')+'</button></div>'+
+    '<div class="qButtons"><button class="plain" id="beforeTime">'+icon('play')+tr('听原版','Before')+'</button><button class="plain" id="afterTime">'+icon('play')+tr('听调整后','After')+'</button></div>'+
+    '<button class="primary" id="applyTiming">'+tr('应用调整','Apply changes')+'</button>',endSnippet);
   if(offerBpm)bind('checkPulse',()=>{close();tempoDialog(true)});
   const steps=$('timingGrid'),slider=$('nudge');
   const seek=$('timingSeek'),figure=$('timingFigure');
@@ -1966,12 +2038,12 @@ function timingDialog(){
     seek.value=windowStart;
     $('timingPrev').disabled=windowStart===0;
     $('timingNext').disabled=windowStart===limit;
-    const rangeText=(windowStart+1)+'–'+windowEnd+' / '+(limit+width())+' 拍';
+    const rangeText=(windowStart+1)+'–'+windowEnd+' / '+(limit+width())+tr(' 拍',' beats');
     $('timingRange').textContent=rangeText;
     seek.setAttribute('aria-valuetext',rangeText);
     const x=t=>48+(t-windowStart)*354/(windowEnd-windowStart);
     const div=manual?4:Math.round(1/gridStep);
-    let html='<text x="0" y="38">原版</text><text x="0" y="68" fill="#b23f25">调整</text>';
+    let html=tr('<text x="0" y="38">原版</text><text x="0" y="68" fill="#b23f25">调整</text>','<g font-size="11"><text x="0" y="38">Before</text><text x="0" y="68" fill="#b23f25">After</text></g>');
     for(let j=0;j<=(windowEnd-windowStart)*div;j++){
       const beat=windowStart+j/div,pos=x(beat);
       if(!(j%div))html+='<text x="'+pos+'" y="12" text-anchor="middle">'+(beat%4+1)+'</text>';
@@ -2013,8 +2085,8 @@ function timingDialog(){
       const at=draftStarts[partIndex]=beatOnsets(shown.parts[partIndex]);
       changed=src.notes.reduce((n,note,i)=>n+(Math.abs(at[i]-starts[i])>1e-8||Math.abs(note.len-shown.parts[partIndex].notes[i].len)>1e-8?1:0),0);
       const delta=Math.round((at[idx]-starts[idx])*ms);
-      $('handOffset').textContent=delta===0?'原位':(delta<0?'提前 ':'推迟 ')+Math.abs(delta)+' ms';
-      summary=changed?'已微调 '+changed+' 个音':'选择一个音，左右拖动调整起点';
+      $('handOffset').textContent=delta===0?tr('原位','Original'):(delta<0?tr('提前 ','Earlier by '):tr('推迟 ','Later by '))+Math.abs(delta)+' ms';
+      summary=changed?tr('已微调 '+changed+' 个音',changed+(changed===1?' note moved':' notes moved')):tr('选择一个音，左右拖动调整起点','Pick a note and drag to shift its start');
     }else{
       const protect=autoResult.protectPulse&&gridStep===1;
       const q=Quantize.apply(original,{scope,range:region,step:gridStep,strength:amount,length:$('snapTail').checked,protectPulse:protect});
@@ -2024,12 +2096,12 @@ function timingDialog(){
       $('percent').textContent=$('amount').value+'%';
       for(const [i,btn] of Array.from(steps.children).entries())btn.setAttribute('aria-pressed',gridOptions[i][1]===gridStep);
       const recommended=gridStep===autoResult.step&&Math.abs(amount-autoResult.strength)<.0001;
-      $('why').textContent=recommended?autoResult.reason:'力度越大，音符越靠近拍点。密集的音会自动细分。';
-      summary=changed?'调整 '+changed+' / '+q.total+' 个音，最大位移 '+Math.round(ms*q.maxMove)+' ms':amount===0?'力度为零，保留原节奏':'已经对齐当前网格';
+      $('why').textContent=recommended?autoResult.reason:tr('力度越大，音符越靠近拍点。密集的音会自动细分。','Higher strength moves notes closer to the grid. Fast runs use finer divisions.');
+      summary=changed?tr('调整 '+changed+' / '+q.total+' 个音，最大位移 ',changed+' of '+q.total+(q.total===1?' note':' notes')+' adjusted, max shift ')+Math.round(ms*q.maxMove)+' ms':amount===0?tr('力度为零，保留原节奏','Zero strength keeps the original timing'):tr('已经对齐当前网格','Already aligned to this grid');
     }
     $('timingStats').textContent=song.bpm+' BPM · '+summary;
     $('beforeTime').disabled=$('afterTime').disabled=!canHear(original);
-    if(!canHear(original))$('timingStats').textContent+=' · 全部静音';
+    if(!canHear(original))$('timingStats').textContent+=tr(' · 全部静音',' · All muted');
     $('applyTiming').disabled=!changed;
     // A nudge may extend or shorten the take. Include both tails, empty tracks excluded.
     let beats=0;
@@ -2165,11 +2237,14 @@ function timingDialog(){
       else if(scope==='selection')range=region;
       reveal(selected);
     },true,true,manual?'手动微调前':'智能对齐前');
-    notice('已调整节奏，可撤销或在版本中回听');
+    notice(tr('已调整节奏，可撤销或在版本中回听','Timing updated. Undo or compare in Versions.'));
   });
   recommend();
 }
 bind('align',timingDialog);
+
+function partsText(n){return n+tr(' 声部',n===1?' part':' parts')}
+function notesText(n){return n+tr(' 个音',n===1?' note':' notes')}
 
 // A named copy is kept until explicitly removed. Restoring replaces only the
 // music of the current project, keeping its id and its current project name.
@@ -2179,34 +2254,34 @@ function versionDialog(){
     const d=new Date(t);
     return fmt(d.getMonth()+1)+'/'+fmt(d.getDate())+' '+fmt(d.getHours())+':'+fmt(d.getMinutes())+':'+fmt(d.getSeconds());
   };
-  const info=s=>s.bpm+' BPM · '+s.parts.length+' 声部 · '+noteCount(s)+' 个音';
-  modal('作品版本',
-    '<div class="currentTake"><div><b id="takeTitle"></b><small id="takeInfo"></small></div><button class="plain" id="hearCurrent">'+icon('play')+'听当前</button></div>'+
-    '<div class="nameTake"><input type="text" aria-label="版本名称" id="takeName" placeholder="版本名，如副歌第二版" maxlength="36" autocomplete="off"><button class="primary" id="keepTake">保存版本</button></div>'+
-    '<p id="takeNote" role="status">切换前会先保留当前稿。命名版单独保留，每首另存最近 12 个自动版本。仅保存在此浏览器。</p>'+
+  const info=s=>s.bpm+' BPM · '+partsText(s.parts.length)+' · '+notesText(noteCount(s));
+  modal(tr('作品版本','Versions'),
+    '<div class="currentTake"><div><b id="takeTitle"></b><small id="takeInfo"></small></div><button class="plain" id="hearCurrent">'+icon('play')+tr('听当前','Preview')+'</button></div>'+
+    '<div class="nameTake"><input type="text" aria-label="'+tr('版本名称','Version name')+'" id="takeName" placeholder="'+tr('版本名，如副歌第二版','e.g. Chorus 2')+'" maxlength="36" autocomplete="off"><button class="primary" id="keepTake">'+tr('保存版本','Save version')+'</button></div>'+
+    '<p id="takeNote" role="status">'+tr('切换前会先保留当前稿。命名版单独保留，每首另存最近 12 个自动版本。仅保存在此浏览器。','Restoring a version first saves your current draft. This browser keeps all named versions and the last 12 autosaves per project.')+'</p>'+
     '<div id="takeList"></div>',endSnippet);
-  $('takeTitle').textContent=song.title+' · 当前稿';
+  $('takeTitle').textContent=song.title+tr(' · 当前稿',' · Current draft');
   $('takeInfo').textContent=info(song);
   $('hearCurrent').disabled=!canHear(song);
   bind('hearCurrent',()=>listenDraft($('hearCurrent'),song));
   function report(text){$('takeNote').textContent=text}
   function failed(reason){
-    report(reason==='quota'?'本机版本空间不足。请先清理不需要的版本，当前稿未被替换。':'无法保存版本，请检查浏览器本地存储。当前稿未被替换。');
+    report(reason==='quota'?tr('本机版本空间不足。请先清理不需要的版本，当前稿未被替换。','No room for another version. Delete an older version and try again. Your draft is unchanged.'):tr('无法保存版本，请检查浏览器本地存储。当前稿未被替换。','Could not save this version. Check browser storage. Your draft is unchanged.'));
   }
   function keep(){
     endSnippet();
-    const name=$('takeName').value.trim()||'手动保存 '+date(Date.now()).slice(6);
+    const name=$('takeName').value.trim()||tr('手动保存 ','Manual save ')+date(Date.now()).slice(6);
     // The demo must remain reusable. Save a private copy with its own history.
     const fresh=isDemo();
-    const target=fresh?{...song,id:idOf(),title:'初晴 · 改编'}:song;
+    const target=fresh?{...song,id:idOf(),title:demoRemixTitle()}:song;
     const result=Versions.save(target,name,true);
     if(!result.ok){failed(result.reason);return}
     if(fresh){
       song.id=target.id;song.title=target.title;save();panel();
-      $('takeTitle').textContent=song.title+' · 当前稿';
+      $('takeTitle').textContent=song.title+tr(' · 当前稿',' · Current draft');
     }
     $('takeName').value='';
-    report('已保存「'+name+'」，可以继续修改或切换版本。');
+    report(tr('已保存「'+name+'」，可以继续修改或切换版本。','Saved “'+name+'”. Keep editing or restore a version.'));
     rows();
   }
   function restore(item){
@@ -2222,64 +2297,64 @@ function versionDialog(){
       emptyPitch=song.parts[song.active].notes[0]?.p??67;
       mode='find';reveal(selected);
     },true,false,false);
-    notice('已切换到「'+item.name+'」，可以撤销');
+    notice(tr('已切换到「'+item.name+'」，可以撤销','Restored “'+item.name+'”. You can undo this.'));
   }
   function differences(other){
     const result=new Set();
-    if(other.bpm!==song.bpm)result.add('速度');
-    if(other.parts.length!==song.parts.length)result.add('声部数');
+    if(other.bpm!==song.bpm)result.add(tr('速度','tempo'));
+    if(other.parts.length!==song.parts.length)result.add(tr('声部数','part count'));
     const delta=noteCount(other)-noteCount(song);
-    if(delta)result.add((delta>0?'多 ':'少 ')+Math.abs(delta)+' 个音');
+    if(delta)result.add(tr((delta>0?'多 ':'少 ')+Math.abs(delta)+' 个音',Math.abs(delta)+(delta>0?' more':' fewer')+(Math.abs(delta)===1?' note':' notes')));
     for(let i=0;i<Math.min(other.parts.length,song.parts.length);i++){
       const a=other.parts[i],b=song.parts[i];
-      if(a.tone!==b.tone)result.add('音色');
-      if(a.muted!==b.muted||a.volume!==b.volume)result.add('音量');
-      if(a.shift!==b.shift||a.scale!==b.scale)result.add('调性');
-      if(a.offset!==b.offset)result.add('进入时间');
-      if(a.notes.length!==b.notes.length){if(!delta)result.add('音符分配');continue}
+      if(a.tone!==b.tone)result.add(tr('音色','instrument'));
+      if(a.muted!==b.muted||a.volume!==b.volume)result.add(tr('音量','volume'));
+      if(a.shift!==b.shift||a.scale!==b.scale)result.add(tr('调性','key'));
+      if(a.offset!==b.offset)result.add(tr('进入时间','start time'));
+      if(a.notes.length!==b.notes.length){if(!delta)result.add(tr('音符分配','notes per part'));continue}
       for(let j=0;j<a.notes.length;j++){
         const x=a.notes[j],y=b.notes[j];
-        if(x.p!==y.p)result.add('音高');
-        if(x.span!==y.span||x.len!==y.len)result.add('节奏');
+        if(x.p!==y.p)result.add(tr('音高','pitch'));
+        if(x.span!==y.span||x.len!==y.len)result.add(tr('节奏','rhythm'));
       }
     }
-    return Array.from(result).join('、');
+    return Array.from(result).join(tr('、',', '));
   }
   function rows(){
     const list=$('takeList'),entries=Versions.list(song.id);
     list.replaceChildren();
     if(!entries.length){
-      list.textContent='这里会列出每次修改前的版本，也可以现在保存一份。';return;
+      list.textContent=tr('这里会列出每次修改前的版本，也可以现在保存一份。','Versions appear here as you edit. You can also save a version now.');return;
     }
     for(const item of entries){
       const row=document.createElement('div');
       row.className='takeRow';
       const same=Versions.sameMusic(song,item.song);
       row.innerHTML='<div class="takeHead"><b></b><span></span></div><small></small><small class="takeDiff"></small>'+
-        '<div class="takeActions"><button class="hear">'+icon('play')+'试听</button><button class="use"></button>'+
+        '<div class="takeActions"><button class="hear">'+icon('play')+tr('试听','Preview')+'</button><button class="use"></button>'+
         '<button class="deleteTake">'+icon('bin')+'</button></div>';
       row.querySelector('b').textContent=item.name;
-      row.querySelector('span').textContent=item.manual?'命名版':'自动';
+      row.querySelector('span').textContent=item.manual?tr('命名版','Named'):tr('自动','Auto');
       row.querySelector('small').textContent=date(item.when)+' · '+info(item.song);
       const diff=row.querySelector('.takeDiff');
       diff.hidden=same;
-      if(!same)diff.textContent='与当前稿的差别　'+differences(item.song);
+      if(!same)diff.textContent=tr('与当前稿的差别　','Differs in ')+differences(item.song);
       const hear=row.querySelector('.hear'),use=row.querySelector('.use'),del=row.querySelector('.deleteTake');
       hear.disabled=!canHear(item.song);
-      if(hear.disabled)hear.textContent=noteCount(item.song)?'已静音':'无音符';
+      if(hear.disabled)hear.textContent=noteCount(item.song)?tr('已静音','Muted'):tr('无音符','Empty');
       hear.onclick=()=>listenDraft(hear,item.song);
-      use.textContent=same?'与当前相同':'切换到此版';use.disabled=same;
+      use.textContent=same?tr('与当前相同','Same as draft'):tr('切换到此版','Restore');use.disabled=same;
       use.onclick=()=>restore(item);
-      del.setAttribute('aria-label','删除版本 '+item.name);
+      del.setAttribute('aria-label',tr('删除版本 ','Delete version ')+item.name);
       del.onclick=()=>{
         endSnippet();
         const actions=row.querySelector('.takeActions');
-        actions.innerHTML='<button class="cancelDel">取消</button><button class="confirmDel">确认删除此版</button>';
+        actions.innerHTML='<button class="cancelDel">'+tr('取消','Cancel')+'</button><button class="confirmDel">'+tr('确认删除此版','Delete version')+'</button>';
         actions.querySelector('.cancelDel').onclick=()=>{endSnippet();rows()};
         actions.querySelector('.confirmDel').onclick=()=>{
           endSnippet();
-          if(Versions.remove(song.id,item.id)){report('已删除所选版本，当前稿不变。');rows()}
-          else report('未能删除此版，请重新打开版本列表。');
+          if(Versions.remove(song.id,item.id)){report(tr('已删除所选版本，当前稿不变。','Version deleted. Your draft is unchanged.'));rows()}
+          else report(tr('未能删除此版，请重新打开版本列表。','Could not delete this version. Reopen Versions and try again.'));
         };
       };
       list.append(row);
@@ -2292,19 +2367,19 @@ function versionDialog(){
 bind('history',versionDialog);
 
 function library(){
-  modal('我的作品','<button id="addSong" class="primary">＋ 新建空白旋律</button><p>自动保存在当前浏览器。清理数据前，请先导出重要的旋律。</p><div id="list"></div>');
+  modal(tr('我的作品','Projects'),'<button id="addSong" class="primary">＋ '+tr('新建空白旋律','New melody')+'</button><p>'+tr('自动保存在当前浏览器。清理数据前，请先导出重要的旋律。','Projects save automatically in this browser. Export any melodies you want to keep before clearing browser data.')+'</p><div id="list"></div>');
   bind('addSong',()=>{close();blank()});
   for(const s of [...shelf,example]){
     const row=document.createElement('div');row.className='folderRow';
-    let open=document.createElement('button');open.className='open';open.textContent=(s.id===song.id?'●  ':'')+s.title+(s.id==='demo'?' · 示例':'');
-    const info=document.createElement('small');info.textContent=noteCount(s)+' 个音  /  '+s.parts.length+' 声部'+'  /  '+s.bpm+' BPM';open.append(info);
+    let open=document.createElement('button');open.className='open';open.textContent=(s.id===song.id?'●  ':'')+s.title+(s.id==='demo'?tr(' · 示例',' · Demo'):'');
+    const info=document.createElement('small');info.textContent=notesText(noteCount(s))+'  /  '+partsText(s.parts.length)+'  /  '+s.bpm+' BPM';open.append(info);
     open.onclick=()=>{close();if(s.id!==song.id)changeTrack(s)};
     row.append(open);
     if(s.id!=='demo'){
-      const b=document.createElement('button');b.className='tr';b.setAttribute('aria-label','删除 '+s.title);b.innerHTML='<i data-icon="bin"></i>';
+      const b=document.createElement('button');b.className='tr';b.setAttribute('aria-label',tr('删除 ','Delete ')+s.title);b.innerHTML='<i data-icon="bin"></i>';
       b.onclick=()=>{
-        modal('删除这首旋律？','<p id="warning"></p><div class="pair"><button class="plain" id="cancelTrash">取消</button><button id="trash" class="primary">确认删除</button></div>');
-        $('warning').textContent='《'+s.title+'》及其所有版本将从本机删除，删除后无法撤销。';
+        modal(tr('删除这首旋律？','Delete this melody?'),'<p id="warning"></p><div class="pair"><button class="plain" id="cancelTrash">'+tr('取消','Cancel')+'</button><button id="trash" class="primary">'+tr('确认删除','Delete')+'</button></div>');
+        $('warning').textContent=tr('《'+s.title+'》及其所有版本将从本机删除，删除后无法撤销。','This will permanently delete “'+s.title+'” and all its versions from this browser.');
         bind('cancelTrash',library);bind('trash',()=>{for(const item of Versions.list(s.id))Versions.remove(s.id,item.id);shelf=shelf.filter(x=>x.id!==s.id);if(song.id===s.id)changeTrack(shelf[0]||example);storeLocally();library()})
       };
       row.append(b)
@@ -2315,29 +2390,68 @@ function library(){
 }
 bind('folder',library);
 bind('export',()=>{
-  if(!song.parts.some(p=>!p.muted&&p.volume&&p.notes.length)){notice('请先打开有音符的声部');return}
+  if(!song.parts.some(p=>!p.muted&&p.volume&&p.notes.length)){notice(tr('请先打开有音符的声部','Unmute a part with notes and turn up its volume first.'));return}
   const files=[];
-  modal('导出旋律','<p id="summary"></p><div id="links"></div><p id="wavInfo" aria-live="polite">正在制作音频…</p><p>按作品原速导出，跳过静音声部。WAV 保留合奏音色，MIDI 可分轨编辑。</p>',()=>{setTimeout(()=>files.forEach(u=>URL.revokeObjectURL(u)),45000)});
+  modal(tr('导出旋律','Export'),'<p id="summary"></p><div id="links"></div><p id="wavInfo" aria-live="polite">'+tr('正在制作音频…','Rendering audio…')+'</p><p>'+tr('按作品原速导出，跳过静音声部。WAV 保留合奏音色，MIDI 可分轨编辑。','Exports use the original tempo and skip muted parts. WAV preserves the sound of your mix. MIDI lets you edit individual tracks.')+'</p>',()=>{setTimeout(()=>files.forEach(u=>URL.revokeObjectURL(u)),45000)});
   const current=copy(song),name=song.title.replace(/[\\/:*?"<>|]/g,'_');
   const links=$('links'),note=$('wavInfo');links.style.cssText='display:grid;gap:10px';
-  $('summary').textContent=song.title+'  /  '+song.parts.length+' 声部  /  '+Music.duration(song).toFixed(1)+' 秒';
+  $('summary').textContent=song.title+'  /  '+partsText(song.parts.length)+'  /  '+Music.duration(song).toFixed(1)+tr(' 秒',' s');
   function link(blob,ext,text){
     const anchor=document.createElement('a'),url=URL.createObjectURL(blob);files.push(url);
     anchor.href=url;anchor.download=name+'.'+ext;anchor.textContent=text;anchor.className=ext==='wav'?'primary':'plain';links.prepend(anchor);
     if(ext==='wav'&&navigator.canShare){
       const file=new File([blob],name+'.wav',{type:'audio/wav'});
       if(navigator.canShare({files:[file]})){
-        const share=document.createElement('button');share.className='plain';share.textContent='分享音频';
-        share.onclick=async()=>{try{await navigator.share({files:[file]})}catch(e){if(e.name!=='AbortError')note.textContent='请用上面的下载按钮保存音频。'}};
+        const share=document.createElement('button');share.className='plain';share.textContent=tr('分享音频','Share audio');
+        share.onclick=async()=>{try{await navigator.share({files:[file]})}catch(e){if(e.name!=='AbortError')note.textContent=tr('请用上面的下载按钮保存音频。','Use the download button above to save the audio.')}};
         links.append(share)
       }
     }
   }
-  link(Music.midi(current),'mid','下载 MIDI 音符');
-  Music.wav(current).then(blob=>{if(!links.isConnected||!md.open)return;link(blob,'wav','下载 WAV 音频');note.textContent=''}).catch(()=>{note.textContent='当前浏览器无法生成 WAV，请尝试导出 MIDI。'});
+  link(Music.midi(current),'mid',tr('下载 MIDI 音符','Download MIDI'));
+  Music.wav(current).then(blob=>{if(!links.isConnected||!md.open)return;link(blob,'wav',tr('下载 WAV 音频','Download WAV'));note.textContent=''}).catch(()=>{note.textContent=tr('当前浏览器无法生成 WAV，请尝试导出 MIDI。','This browser could not render WAV audio. Try exporting MIDI.')});
 });
 bind('help',()=>{
-  modal('写一段旋律','<div class="helpText"><p><b>先找音高</b><br>哼出一个音，在「＋」列或右侧空白上下滑动试听，松手记下。已有音符的整列都能点按或上下拖动改音。横向滑动或滚动鼠标滚轮，查看更长的旋律。</p><p><b>再敲节奏</b><br>一音一下。按多久，音就响多久。松手后等一等再敲，下一个音就会晚一点。点「编辑」可以精调音长、停顿或复制这个音。</p><p><b>听一段，改一段</b><br>拖动进度条跳到任意位置，右边的倍速只影响试听。点 BPM 可单独调整节拍器，也可整曲变速。</p><p><b>节拍器</b><br>点速度数字旁的节拍器即可打拍。播放、循环和敲节奏时每四拍强调第一拍，暂停即停。节拍声不会导出。点数字可改 BPM。</p><p><b>推荐速度</b><br>敲完后打开 BPM，按当前声部的起音间隔估算节奏。点「采用推荐」后可带节拍器试听，点「完成」才保存。「保持原速」只换拍线和节拍器，原有音符的时间不变。「整曲变速」会改变实际播放速度。</p><p><b>节拍提示与对齐</b><br>四个圆点按 BPM 轮流亮起，播放时跟随进度。可在「显示」里隐藏。主拍稳定时，智能对齐会保留拍内长短变化。点「对齐节拍」分析当前声部、选段或全部声部，选择网格和力度，或用「手动微调」逐音前后移动。试听两版后点应用，关闭则保持原样。</p><p><b>版本</b><br>点「版本」为现在的作品存一份命名稿。每首作品另保存最近 12 个自动版本，切换前会保留当前稿。版本只在此浏览器内保存。</p><p><b>看谱</b><br>点「03 看谱」为当前声部排谱。吉他和贝斯按标准调弦从上到下排列，第 1 弦最细，0 代表空弦。吉他按 22 品、贝斯按 20 品排指，超出音域可用谱面八度调节。钢琴用高、低音谱表呈现当前旋律。时值近似到十六分音符，延音线连接的是同一个音。点谱面定位，播放时自动翻页。点谱面下方的下载图标可保存完整网页版乐谱，在浏览器中打印或另存为 PDF。</p><p><b>和弦与级数</b><br>根据未静音声部的音高、重拍和时长，每小节给一个参考和弦。可选大调或小调查看级数。调性和八度只影响读谱，和弦不会生成伴奏。</p><p><b>显示内容</b><br>顶部眼睛图标可分别开关乐器、总览、操作提示、谱面标记等。显示偏好保存在当前浏览器。</p><p><b>加一件乐器</b><br>点乐器栏的「＋」加入新乐器。可以复制旋律改出和声，也可以先拖动进度，从那里加入。点名称切换声部，用滑杆调音量，点喇叭静音。「···」可换音色或移除声部。</p><p><b>看合奏</b><br>点「全部声部」，用不同颜色显示各声部实际音高和发声时间。可以直接点另一声部的音切换。再次点击回到单独编辑。</p><p><b>键盘</b><br>上下键试听，回车在末尾加音，左右键选择已有音，删除键删除。空格控制播放，在敲节奏时用空格敲击。用 Shift 加点击选择一段，或直接输入起止编号。Ctrl / ⌘ 加 C、V 可跨声部复制、粘贴。</p><p><b>找灵感</b><br>点「灵感」才会在本机分析当前旋律。可对比原句和示例，或在「随机漫游」中听到喜欢的一段后点「采纳」，再选起止音。保留到作品或复制后再关闭窗口。</p><p><b>全曲改写</b><br>点「灵感」里的「全曲改写」，在保留节奏、加点切分和改换和声之间选择。默认改写所有有音符的声部，包含静音轨。取消勾选可保留该轨。点「听原曲」或「听改写」可在同一进度切换。点「换一版」重新生成。采纳后可以一次撤销，直接关闭则不修改作品。</p><p>音符数量没有预设上限，作品保存在当前浏览器，受设备和存储空间限制。全程无需麦克风。</p><p>音色取自 Frank Wen 的 FluidR3 GM 单音采样，采用 MIT 许可。</p></div><button id="tryDemo" class="plain">打开示例</button><button class="primary" id="fresh">新建空白旋律</button>');
+  const sections=[
+    tr('<b>先找音高</b><br>哼出一个音，在「＋」列或右侧空白上下滑动试听，松手记下。已有音符的整列都能点按或上下拖动改音。横向滑动或滚动鼠标滚轮，查看更长的旋律。',
+       '<b>Find a pitch</b><br>Hum a note, then slide up or down in the + column or the space to its right until it sounds right. Release to add the note. Tap or drag in an existing column to change its pitch. Swipe sideways or use the mouse wheel to see more.'),
+    tr('<b>再敲节奏</b><br>一音一下。按多久，音就响多久。松手后等一等再敲，下一个音就会晚一点。点「编辑」可以精调音长、停顿或复制这个音。',
+       '<b>Tap the rhythm</b><br>Tap once per note. Hold to let it ring, then wait before tapping again to add a rest. Use Edit to adjust the length or rest, or to duplicate a note.'),
+    tr('<b>听一段，改一段</b><br>拖动进度条跳到任意位置，右边的倍速只影响试听。点 BPM 可单独调整节拍器，也可整曲变速。',
+       '<b>Play from anywhere</b><br>Drag the playhead to choose a starting point. Playback speed affects only the preview. Tap BPM to change the metronome or the speed of all parts.'),
+    tr('<b>节拍器</b><br>点速度数字旁的节拍器即可打拍。播放、循环和敲节奏时每四拍强调第一拍，暂停即停。节拍声不会导出。点数字可改 BPM。',
+       '<b>Metronome</b><br>Tap the metronome next to BPM. It accents the first beat of every four as you play, loop or tap. It stops when you pause and stays out of exports.'),
+    tr('<b>推荐速度</b><br>敲完后打开 BPM，按当前声部的起音间隔估算节奏。点「采用推荐」后可带节拍器试听，点「完成」才保存。「保持原速」只换拍线和节拍器，原有音符的时间不变。「整曲变速」会改变实际播放速度。',
+       '<b>Suggested tempo</b><br>After tapping, open BPM to see an estimate based on the spacing of notes in this part. Choose Use estimate and preview with the metronome. Keep timing changes only the metronome and grid. Change speed affects all parts. Tap Done to save.'),
+    tr('<b>节拍提示与对齐</b><br>四个圆点按 BPM 轮流亮起，播放时跟随进度。可在「显示」里隐藏。主拍稳定时，智能对齐会保留拍内长短变化。点「对齐节拍」分析当前声部、选段或全部声部，选择网格和力度，或用「手动微调」逐音前后移动。试听两版后点应用，关闭则保持原样。',
+       '<b>Beat markers and alignment</b><br>Four dots light up in time with the beat. Hide them in Display. Use Align to adjust a selection, this part or all parts. Auto preserves the feel within each beat when the pulse is steady. Choose a grid and strength, or use Manual to shift individual notes. Compare Before and After, then apply the changes or close to discard them.'),
+    tr('<b>版本</b><br>点「版本」为现在的作品存一份命名稿。每首作品另保存最近 12 个自动版本，切换前会保留当前稿。版本只在此浏览器内保存。',
+       '<b>Versions</b><br>Open Versions to save a named draft. Each project also keeps its last 12 autosaves. Restoring a version first saves your current draft. Versions stay in this browser.'),
+    tr('<b>看谱</b><br>点「03 看谱」为当前声部排谱。吉他和贝斯按标准调弦从上到下排列，第 1 弦最细，0 代表空弦。吉他按 22 品、贝斯按 20 品排指，超出音域可用谱面八度调节。钢琴用高、低音谱表呈现当前旋律。时值近似到十六分音符，延音线连接的是同一个音。点谱面定位，播放时自动翻页。点谱面下方的下载图标可保存完整网页版乐谱，在浏览器中打印或另存为 PDF。',
+       '<b>Read the score</b><br>Open Score for the current part. Guitar and bass tabs use standard tuning. The top line is the thinnest string, and 0 means an open string. Fingerings span 22 frets on guitar and 20 on bass. Shift the displayed octave for notes outside that range. Piano uses treble and bass staves. Timing rounds to the nearest sixteenth note. A tie means to hold the same note. Tap the score to seek. Pages turn automatically. Download the full score as a web page to print or save as PDF.'),
+    tr('<b>和弦与级数</b><br>根据未静音声部的音高、重拍和时长，每小节给一个参考和弦。可选大调或小调查看级数。调性和八度只影响读谱，和弦不会生成伴奏。',
+       '<b>Chords and scale degrees</b><br>Each bar has a suggested chord based on the pitches, accents and note lengths of audible parts. Choose a major or minor key to see scale degrees. Key and octave settings affect only the score. Chord labels do not add accompaniment.'),
+    tr('<b>显示内容与语言</b><br>顶部眼睛图标可分别开关乐器、总览、操作提示、谱面标记等。点顶部的 EN 切换为英文。显示与语言偏好保存在当前浏览器。',
+       '<b>Display and language</b><br>Use the eye icon to show or hide instruments, the overview, tips and score markings. Use the language button in the top bar to switch between English and Simplified Chinese. This browser remembers your preferences.'),
+    tr('<b>加一件乐器</b><br>点乐器栏的「＋」加入新乐器。可以复制旋律改出和声，也可以先拖动进度，从那里加入。点名称切换声部，用滑杆调音量，点喇叭静音。「···」可换音色或移除声部。',
+       '<b>Add an instrument</b><br>Tap + in the instrument panel. Copy the melody to build a harmony, or drag the playhead first to start the new part there. Tap a name to select that part. Drag its volume slider or tap the speaker to mute. Open the three-dot menu to change instruments or remove a part.'),
+    tr('<b>看合奏</b><br>点「全部声部」，用不同颜色显示各声部实际音高和发声时间。可以直接点另一声部的音切换。再次点击回到单独编辑。',
+       '<b>See all parts</b><br>Tap All parts to see each part in its own color, at its sounding pitch and time. Tap another part’s note to select it. Tap All parts again to edit a single part.'),
+    tr('<b>键盘</b><br>上下键试听，回车在末尾加音，左右键选择已有音，删除键删除。空格控制播放，在敲节奏时用空格敲击。用 Shift 加点击选择一段，或直接输入起止编号。Ctrl / ⌘ 加 C、V 可跨声部复制、粘贴。',
+       '<b>Keyboard shortcuts</b><br>Use ↑ and ↓ to preview pitches, Enter to append a note, ← and → to select notes, and Delete to remove them. Press Space to play or pause, or to tap in Rhythm. Shift-click to select a range, or enter the first and last note numbers. Use Ctrl or ⌘ with C and V to copy and paste between parts.'),
+    tr('<b>找灵感</b><br>点「灵感」才会在本机分析当前旋律。可对比原句和示例，或在「随机漫游」中听到喜欢的一段后点「采纳」，再选起止音。保留到作品或复制后再关闭窗口。',
+       '<b>Find ideas</b><br>Open Ideas to analyze your melody on this device. Compare your phrase with Suggestions. In Random, tap Keep when you hear something you like, then choose the start and end notes. Append or copy the selection before closing.'),
+    tr('<b>全曲改写</b><br>点「灵感」里的「全曲改写」，在保留节奏、加点切分和改换和声之间选择。默认改写所有有音符的声部，包含静音轨。取消勾选可保留该轨。点「听原曲」或「听改写」可在同一进度切换。点「换一版」重新生成。采纳后可以一次撤销，直接关闭则不修改作品。',
+       '<b>Arrange a variation</b><br>In Ideas, open Arrange. Keep the rhythm, add syncopation or change the harmony. All nonempty parts start selected, even muted ones. Deselect any you want to keep unchanged. Switch between Original and Variation at the same point, or tap Try again. Apply your changes in one undoable step, or close to leave the project untouched.'),
+    tr('音符数量没有预设上限，作品保存在当前浏览器，受设备和存储空间限制。全程无需麦克风。',
+       'Projects stay in this browser. The number of notes depends on your device and available storage. No microphone is needed.'),
+    tr('音色取自 Frank Wen 的 FluidR3 GM 单音采样，采用 MIT 许可。',
+       'Instrument samples come from Frank Wen’s FluidR3 GM soundfont, used under the MIT license.')
+  ];
+  modal(tr('写一段旋律','Write a melody'),
+    '<div class="helpText"><p>'+sections.join('</p><p>')+'</p></div>'+
+    '<button id="tryDemo" class="plain">'+tr('打开示例','Open demo')+'</button>'+
+    '<button class="primary" id="fresh">'+tr('新建空白旋律','New melody')+'</button>');
   bind('tryDemo',()=>{close();changeTrack(example)});bind('fresh',()=>{close();blank()});
 });
 document.addEventListener('keydown',e=>{
@@ -2348,7 +2462,7 @@ document.addEventListener('keydown',e=>{
   }
   if(e.key==='Escape'){quietPractice();stop();cancelTap();render();return}
   if(e.key===' '){
-    if(e.target.tagName==='BUTTON'&&e.target!==tap&&e.target.matches(':focus-visible')&&mode!=='beat'&&!e.target.classList.contains('bar'))return;
+    if(e.target.tagName==='BUTTON'&&e.target!==tap&&e.target.matches(':focus-visible')&&(mode!=='beat'||e.target.id==='language')&&!e.target.classList.contains('bar'))return;
     e.preventDefault();if(!e.repeat){if(mode==='beat')tapBegin('kbd');else play()}return
   }
   if(mode!=='find'||e.ctrlKey||e.metaKey||record)return;
@@ -2368,7 +2482,7 @@ document.addEventListener('keydown',e=>{
   }else{
     const rows=useRows();let k=rows.findIndex(p=>p>=emptyPitch);
     emptyPitch=rows[clamp(k+(e.key==='ArrowUp'?1:-1),0,rows.length-1)];
-    notice('试听 '+label(emptyPitch)+' · 回车记音')
+    notice(tr('试听 '+label(emptyPitch)+' · 回车记音','Preview '+label(emptyPitch)+' · Press Enter to add'))
   }
   Music.hear({p:emptyPitch},track);
 });
@@ -2385,3 +2499,15 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()})
 new ResizeObserver(()=>{if(!drag){reveal(record?.i??(playing>=0?playing:selected));draw()}}).observe(graph);
 document.fonts.ready.then(draw);
 reveal(selected);render();
+
+// Change the interface in place. Keep the current time, selection and undo stack.
+bind('language',()=>{
+  if(drag || seekDrag || mixGesture!==null) return;
+  endSnippet();
+  clearTimeout(toastTimer);
+  $('message').classList.remove('show');
+  $('message').textContent='';
+  toggleLanguage();
+  refreshCoreLocale();
+  render();
+});

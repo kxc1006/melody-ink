@@ -1,18 +1,26 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
-<title>Melody Ink · 音频自检</title>
-<style>body{font:17px/1.6 system-ui;margin:2rem;color:#282420;background:#f7f3e7}button{font:inherit;padding:.45rem 1rem}pre{font:16px/1.7 monospace;white-space:pre-wrap}</style>
-<h1>Melody Ink · 音频自检</h1>
-<button id="test">开始自检</button>
-<pre id="result" role="status" aria-live="polite">请保持页面在前台。点击后会听到两个测试音。</pre>
+<title data-zh="Melody Ink · 音频自检">Melody Ink · Audio check</title>
+<style>body{font:17px/1.6 system-ui;margin:clamp(1rem,5vw,2rem);color:#282420;background:#f7f3e7}button{font:inherit;padding:.45rem 1rem}pre{font:16px/1.7 monospace;white-space:pre-wrap;overflow-wrap:anywhere}</style>
+<h1 data-zh="Melody Ink · 音频自检">Melody Ink · Audio check</h1>
+<button id="test" data-zh="开始自检">Run audio check</button>
+<button id="language" type="button" lang="zh-CN" aria-label="Switch to Simplified Chinese" title="Switch to Simplified Chinese">中文</button>
+<pre id="result" role="status" aria-live="polite"></pre>
+<script src="../i18n.js"></script>
 <script src="../bank.js"></script>
 <script src="../voice.js"></script>
 <script src="../music.js"></script>
 <script>
 'use strict';
 const button=document.getElementById('test'), result=document.getElementById('result');
+const languageButton=document.getElementById('language');
+function resetReport(){
+  result.textContent=tr('请保持页面在前台。点击后会听到两个测试音。','Keep this tab in the foreground. You’ll hear two test tones.');
+}
+languageButton.onclick=()=>{toggleLanguage();resetReport()};
+resetReport();
 const programs={keys:4,piano:0,bass:33,pluck:24,steel:25,electric:27,air:73,
   strings:48,violin:40,cello:42,sax:65,trumpet:56,marimba:12,organ:16};
 const tones=Object.keys(programs);
@@ -25,7 +33,7 @@ async function pcm(s){
   const bytes=await (await Music.wav(s)).arrayBuffer(), view=new DataView(bytes);
   check(view.getUint32(0)===0x52494646 && view.getUint32(8)===0x57415645 &&
     view.getUint32(40,true)===bytes.byteLength-44 && view.getUint16(22,true)===1 &&
-    view.getUint16(34,true)===16,'WAV header');
+    view.getUint16(34,true)===16,tr('WAV 文件头异常','Invalid WAV header'));
   return {samples:new Int16Array(bytes,44),rate:view.getUint32(24,true)};
 }
 function peak(buf,a=0,b=Infinity){
@@ -39,15 +47,15 @@ async function playback(c){
   const start=c.currentTime;
   const elapsed=await new Promise((resolve,reject)=>{
     let stop;
-    const timeout=setTimeout(()=>{stop?.();reject(Error('播放超时 '+c.state))},3500);
+    const timeout=setTimeout(()=>{stop?.();reject(Error(tr('播放超时 ','Playback timed out ')+c.state))},3500);
     stop=Music.run(song(part('keys',{notes:[{p:60,len:2,span:2}]})),{
       from:.3,rate:2,loop:()=>false,
       show(t){last=t;if(t>=.30-1e-5 && t<.95 && Math.abs(t-.3-2*(c.currentTime-start))<.14)mid=true},
       done(){clearTimeout(timeout);resolve(c.currentTime-start)}
     });
   });
-  check(last===1 && mid && elapsed>=.32 && elapsed<.65,'播放进度 '+[last,mid,elapsed].join('/'));
-  report('PASS  跳至 0.30 s，2× 播至 1.00 s，耗时 '+elapsed.toFixed(3)+' s');
+  check(last===1 && mid && elapsed>=.32 && elapsed<.65,tr('播放进度 ','Playback position ')+[last,mid,elapsed].join('/'));
+  report('PASS  '+tr('跳至 0.30 s，2× 播至 1.00 s，耗时 ','Seek to 0.30 s and play at 2× to 1.00 s in ')+elapsed.toFixed(3)+' s');
 }
 async function live(c){
   // Observe the isolated player's first nonempty track at its post-fader bus.
@@ -68,13 +76,13 @@ async function live(c){
     } finally {
       if(own)Object.defineProperty(c,'createGain',own);else delete c.createGain;
     }
-    check(bus,'无播放声部');
+    check(bus,tr('无播放声部','No part available for playback'));
     bus.connect(analyser);
     async function measure(expected){
       await wait(155);
       analyser.getFloatTimeDomainData(buf);
       const rms=Math.sqrt(buf.reduce((sum,v)=>sum+v*v,0)/buf.length);
-      check(Math.abs(bus.gain.value-expected)<.002,'声部增益 '+bus.gain.value+' / '+expected);
+      check(Math.abs(bus.gain.value-expected)<.002,tr('声部增益 ','Part gain ')+bus.gain.value+' / '+expected);
       return rms;
     }
     const muted=await measure(0);
@@ -85,8 +93,8 @@ async function live(c){
     Music.mix(1,{muted:true,volume:.12});
     const off=await measure(0);
     const values=[muted,full,soft,off].map(v=>v.toFixed(5)).join(' → ');
-    check(muted<1e-5 && full>.001 && soft/full>.06 && soft/full<.5 && off<1e-5,'实时 RMS '+values);
-    report('PASS  长音静音、打开、减量、再静音，RMS '+values);
+    check(muted<1e-5 && full>.001 && soft/full>.06 && soft/full<.5 && off<1e-5,tr('实时 RMS ','Live RMS ')+values);
+    report('PASS  '+tr('长音静音、打开、减量、再静音，RMS ','Mute, unmute, lower and mute a sustained note. RMS ')+values);
   } finally {
     stop?.();bus?.disconnect(analyser);analyser.disconnect();silent.disconnect();
   }
@@ -95,35 +103,35 @@ async function bank(){
   const peaks=[], failures=[], seen=new Map();
   for(const tone of tones){
     try {
-      check(window.InkBank?.[tone]?.length>0,'无采样');
+      check(window.InkBank?.[tone]?.length>0,tr('无采样','Missing sample'));
       const buf=await pcm(song(part(tone))), m=peak(buf);
-      check(m>100 && m<32767 && peak(buf,.02,.43)>100,'峰值 '+m);
+      check(m>100 && m<32767 && peak(buf,.02,.43)>100,tr('峰值 ','Peak ')+m);
       let signature=0;
       for(let i=0;i<buf.samples.length;i+=17)signature=(Math.imul(31,signature)+buf.samples[i])|0;
-      check(!seen.has(signature),'与 '+seen.get(signature)+' 完全相同');
+      check(!seen.has(signature),tr('与 '+seen.get(signature)+' 完全相同','Same waveform as '+seen.get(signature)));
       seen.set(signature,tone);
       peaks.push(tone+' '+m);
     }catch(e){failures.push(tone+' '+e.message)}
   }
   for(let i=0;i<peaks.length;i+=5)report('WAV  '+peaks.slice(i,i+5).join(' · '));
   check(!failures.length,failures.join(', '));
-  report('PASS  14 种采样音色均有声、无削波、波形可区分');
+  report('PASS  '+tr('14 种采样音色均有声、无削波、波形可区分','All 14 sampled instruments produced distinct waveforms without clipping.'));
 }
 async function levels(){
   const a=part('keys',{offset:.5,volume:.5}), b=part('keys',{offset:.5,volume:.25});
   const muted=part('bass',{muted:true});
   const single=await pcm(song(a)), pair=await pcm(song(a,b,muted));
   const ratio=peak(pair)/peak(single);
-  check(peak(pair,0,.249)===0 && peak(pair,.25,.45)>100,'静音或偏移');
-  check(Math.abs(ratio-1.5/Math.sqrt(2))<.01,'混音增益 '+ratio);
-  report('PASS  静音、250 ms 偏移、双轨音量，峰值比 '+ratio.toFixed(3));
+  check(peak(pair,0,.249)===0 && peak(pair,.25,.45)>100,tr('静音或偏移','Mute or offset'));
+  check(Math.abs(ratio-1.5/Math.sqrt(2))<.01,tr('混音增益 ','Mix gain ')+ratio);
+  report('PASS  '+tr('静音、250 ms 偏移、双轨音量，峰值比 ','Mute, 250 ms offset and two-part volume. Peak ratio ')+ratio.toFixed(3));
 }
 async function midi(){
   const parts=tones.map(t=>part(t,{offset:.5}));
   parts.splice(1,0,part('bass',{muted:true}),part('keys',{volume:0}));
   const bytes=await Music.midi(song(...parts)).arrayBuffer();
   const data=new DataView(bytes),raw=new Uint8Array(bytes);
-  check(data.getUint32(0)===0x4d546864 && data.getUint16(8)===1 && data.getUint16(10)===15,'MIDI header');
+  check(data.getUint32(0)===0x4d546864 && data.getUint16(8)===1 && data.getUint16(10)===15,tr('MIDI 文件头异常','Invalid MIDI header'));
   let pos=14;
   for(let i=0;i<=tones.length;i++){
     check(data.getUint32(pos)===0x4d54726b,'MTrk '+i);
@@ -132,12 +140,12 @@ async function midi(){
       const tone=tones[i-1],ch=i<=9?i-1:i;
       const seq=[192+ch,programs[tone],0,176+ch,7,127,129,112,144+ch,['bass','cello'].includes(tone)?48:60];
       const track=raw.subarray(pos+8,end);
-      check(track.some((_,k)=>seq.every((v,j)=>track[k+j]===v)),'MIDI '+tone+' 音色、起点或音高');
+      check(track.some((_,k)=>seq.every((v,j)=>track[k+j]===v)),'MIDI '+tone+tr(' 音色、起点或音高',' program, start time or pitch'));
     }
     pos=end;
   }
-  check(pos===bytes.byteLength,'MIDI length');
-  report('PASS  MIDI 1，14 个 GM 音色、八度、240 tick 同步、排除静音');
+  check(pos===bytes.byteLength,tr('MIDI 长度异常','Invalid MIDI length'));
+  report('PASS  '+tr('MIDI 1，14 个 GM 音色、八度、240 tick 同步、排除静音','Type 1 MIDI, 14 GM programs, octaves, sync at 240 ticks and muted parts excluded.'));
 }
 async function metro(c){
   const own=Object.getOwnPropertyDescriptor(c,'createOscillator'), original=c.createOscillator;
@@ -148,30 +156,30 @@ async function metro(c){
     const beats=[];
     stop=Music.practice(210,i=>beats.push(i));
     await wait(1260);stop();
-    check(beats.slice(0,5).join(',')==='0,1,2,3,0','独立练习节拍 '+beats);
-    check(collect[0].frequency.value===1480&&collect[1].frequency.value===990,'第一拍重音');
+    check(beats.slice(0,5).join(',')==='0,1,2,3,0',tr('独立练习节拍 ','Practice beats ')+beats);
+    check(collect[0].frequency.value===1480&&collect[1].frequency.value===990,tr('第一拍重音','Downbeat accent'));
     collect.length=0;
     let enabled=false;
     stop=Music.run(song(part('bass',{muted:true,notes:[{p:63,len:4,span:4}]})),{from:.53,rate:2,metronome:()=>enabled,loop:()=>true});
-    await wait(100);check(collect.length===0,'节拍器未关闭');
+    await wait(100);check(collect.length===0,tr('节拍器未关闭','Metronome started while off'));
     enabled=true;await wait(620);enabled=false;await wait(55);
     const before=collect.length;
-    check(before>=3&&collect.some(o=>o.frequency.value===1480),'跟随播放首拍异常');
-    await wait(270);check(before===collect.length,'关闭后仍在打拍');
-    report('PASS  自由打拍、首拍重音、半拍中途起播、倍速、循环与实时开关');
+    check(before>=3&&collect.some(o=>o.frequency.value===1480),tr('跟随播放首拍异常','Missing downbeat during playback'));
+    await wait(270);check(before===collect.length,tr('关闭后仍在打拍','Metronome continued after switching off'));
+    report('PASS  '+tr('自由打拍、首拍重音、半拍中途起播、倍速、循环与实时开关','Practice click, accented downbeat, mid-beat start, speed, loop and live toggle.'));
   }finally{stop?.();if(own)Object.defineProperty(c,'createOscillator',own);else delete c.createOscillator}
 }
 button.onclick=async()=>{
-  result.textContent='';button.disabled=true;
+  result.textContent='';button.disabled=languageButton.disabled=true;
   let failed=0;
   try{
     const c=Music.wake();
     for(const test of [playback,metro,live,bank,levels,midi]){
       try{await test(c)}catch(e){failed++;report('FAIL  '+test.name+' '+e.message);console.error(e)}
     }
-    report(failed?failed+' 项失败':'全部通过');
+    report(failed?tr(failed+' 项失败',failed+(failed===1?' check failed':' checks failed')):tr('全部通过','All checks passed'));
   }catch(e){report('FAIL  '+e.message);console.error(e)}
-  finally{button.disabled=false}
+  finally{button.disabled=languageButton.disabled=false}
 };
 </script>
 </html>
