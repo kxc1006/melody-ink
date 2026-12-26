@@ -616,3 +616,76 @@ dialog:has(#picks),.ideasDialog{width:min(94%,530px)}
  .arrangeHead{margin-bottom:-8px}
  #box:has(#arrangeRows) .dialogActions button,#compare button{font-size:.91rem;min-height:42px}
 }
+
+/* The same pulse and editing shortcuts sit over either writing surface. */
+#timingBar,#beatPulse,#beatDots,.qLine,.qButtons,.currentTake,.nameTake,.takeActions,.takeHead{display:flex;align-items:center}
+#timingBar{min-height:51px;gap:20px;border-top:1.2px solid var(--ink);justify-content:flex-end}
+#timingBar button{font-size:.93rem}
+#beatPulse{gap:15px;color:var(--muted);font:.9rem var(--mono);margin-right:auto}
+#beatDots{gap:12px;padding-left:2px}
+#beatDots i{display:block;border-radius:50%;width:9px;height:9px;background:#cec5b4}
+#beatDots i:first-child{outline:1px solid #bca591;outline-offset:2px}
+#beatDots i.lit{background:var(--accent);outline:2px solid #b23f2545;outline-offset:2px}
+#beatDots i.lit:first-child{outline-color:var(--accent)}
+#timingBar #align{color:var(--accent)}
+#history{gap:5px}
+#editor:has(#beatPulse[hidden]) #timingBar{min-height:40px}
+dialog:has(#timingMode),dialog:has(#takeName){width:min(94%,510px)}
+#box:has(#timingMode),#box:has(#takeName){grid-template-columns:minmax(0,1fr)}
+#box:has(#timingMode){gap:9px}
+#box .timingSetup{display:grid;gap:8px;min-width:0;grid-template-columns:minmax(0,1fr)}
+#box .timingSetup button,#box #timingMode button,#box .qButtons button,#box .currentTake button{min-height:38px;font-size:.93rem}
+#box #timingMode button{border-width:0 0 2px;border-radius:0;font-size:1.05rem}
+#box #timingGrid .option{flex:1 0 auto;padding:0 4px;min-height:34px}
+#box .qLine,.currentTake,.takeHead,.nameTake{justify-content:space-between;gap:10px}
+#box .qLine input[type=range]{min-width:48px;width:auto;flex:1;margin:0;height:31px;touch-action:none}
+#box .qLine output{color:var(--accent);font:1rem var(--mono);min-width:47px;text-align:right}
+#box #suggestGrid,#box #handClear{color:var(--accent);min-height:34px;font-size:.88rem}
+#box #timingChecks{gap:4px;flex-wrap:wrap}
+#box #timingChecks label{font-size:.9rem;cursor:pointer;gap:6px;min-height:32px}
+#box #timingChecks input{height:17px;width:17px;margin:0}
+#box .timingSetup p,#box #takeNote,#takeList{font-size:.86rem;line-height:1.55;color:var(--muted)}
+#box #noteIndex{width:70px;min-width:0;text-align:center;min-height:38px;border:1px solid var(--hair);background:var(--slip);font:1rem var(--mono)}
+#timingFigure{position:relative;margin-top:4px}
+#timingMap{display:block;width:100%;font:14px var(--mono);fill:#655f54}
+#listenLine{position:absolute;top:18%;bottom:4%;width:2px;background:var(--accent)}
+#timingStats{font-size:.9rem;color:var(--ink)}
+.qButtons{gap:8px}
+.qButtons button{flex:1}
+#box button.listening{border-color:var(--accent);background:#f6e4d9}
+#box .qButtons svg,#box .currentTake svg,#box .takeActions svg{width:16px;height:16px}
+#box .nameTake input{min-width:0;flex:1}
+.currentTake b,.takeHead b{display:block;overflow-wrap:anywhere}
+.currentTake small,.takeRow small{font-variant-numeric:tabular-nums}
+.takeRow{padding:11px 0 6px;border-top:1px solid var(--hair)}
+.takeHead span{white-space:nowrap;color:var(--accent);font-size:.78rem}
+#box .takeHead b{font-size:1rem}
+#box .takeDiff{color:var(--accent);font-size:.82rem}
+.takeActions{gap:20px}
+#box .takeActions button{font-size:.91rem;min-height:37px}
+#box .takeActions .deleteTake{margin-left:auto;width:40px}
+#box .takeActions .use:not(:disabled),#box .confirmDel{color:var(--accent)}
+@media(max-width:790px){
+ #timingBar{min-height:40px;border-top:0;gap:16px;margin-top:-6px}
+ #timingBar button{font-size:.88rem;min-height:40px;gap:4px}
+ #beatPulse{gap:10px;font-size:.8rem}#beatDots{gap:10px}#beatDots i{width:8px;height:8px}
+ .withoutMixer #timingBar{margin-top:0}
+}
+@media(max-width:455px){
+ #box:has(#timingMode),#box .timingSetup{gap:6px}
+ #box #timingScope .option,#box #timingGrid .option{font-size:.86rem;padding:0 2px}
+ #box .nameTake input{padding:10px;font-size:16px}
+ #box .nameTake button,#box .currentTake button{padding:0 9px;font-size:.88rem}
+ #box #timingChecks label,#box .timingSetup p,#box #timingStats{font-size:.82rem}
+ #box .qLine{gap:6px}
+ #box .qButtons .plain{padding:0 5px}
+ #box .qLine .plain{padding:0 10px}
+ #box .takeRow small{font-size:.77rem}
+ #timingMap{font-size:16px}
+}
+@media(max-width:355px){
+ #beatPulse>span{display:none}
+ #timingBar{gap:13px}
+ #box #timingGrid .option{font-size:.79rem}
+ #box .qLine .plain{padding:0 6px}
+}

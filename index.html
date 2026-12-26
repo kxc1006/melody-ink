@@ -61,6 +61,13 @@
      <div id="voices"></div>
     </aside>
     <div id="editor">
+    <div id="timingBar">
+     <div id="beatPulse" role="img" aria-label="四拍提示">
+      <span>4/4</span><div id="beatDots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+     </div>
+     <button id="align" title="智能对齐或手动调整音符的起点"><i data-icon="align"></i>对齐节拍</button>
+     <button id="history" title="试听、保存或切换作品版本"><i data-icon="history"></i>版本</button>
+    </div>
     <div id="surface">
     <div id="graph" role="application" tabindex="0" aria-label="音高画布。按上下方向键找音，回车加入；左右选择音符，删除键删除。">
       <svg id="score" aria-hidden="true"></svg>
@@ -147,5 +154,7 @@
 <script src="fingering.js"></script>
 <script src="sheet.js"></script>
 <script src="variation.js"></script>
+<script src="quantize.js"></script>
+<script src="versions.js"></script>
 <script src="app.js"></script>
 </body></html>

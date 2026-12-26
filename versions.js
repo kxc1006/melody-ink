@@ -1,0 +1,107 @@
+// Project history is independent of the active shelf and the in-memory undo stack.
+const Versions = (() => {
+  'use strict';
+  const key = 'melodyink.versions.v1';
+  const autoLimit = 12;
+  // Count UTF-16 code units conservatively. Allow up to 2 MiB for history
+  // and 4 MiB for history + shelves so the next project edit has headroom.
+  const historyLimit = 1024 * 1024;
+  const combinedLimit = 2 * historyLimit;
+  const failure = reason => ({ok:false, id:null, reason});
+
+  function validSong(s) {
+    return typeof s?.id === 'string' && s.id.length > 0 &&
+      Number.isFinite(s.bpm) && s.bpm > 0 &&
+      Array.isArray(s.parts) && s.parts.length > 0 &&
+      s.parts.every(p => Array.isArray(p?.notes) && p.notes.every(n =>
+        Number.isFinite(n?.p) && Number.isFinite(n.span) && n.span > 0 &&
+        Number.isFinite(n.len) && n.len >= 0));
+  }
+
+  // Ignore the selected part, title and timestamps when comparing musical
+  // content. Keep those fields in the snapshot itself for a complete restore.
+  function sameMusic(a,b) {
+    if (a.bpm !== b.bpm || a.parts.length !== b.parts.length) return false;
+    return a.parts.every((part,i) => {
+      const other = b.parts[i];
+      if (part.tone !== other.tone || part.scale !== other.scale ||
+          part.shift !== other.shift || part.offset !== other.offset ||
+          part.volume !== other.volume || part.muted !== other.muted ||
+          part.notes.length !== other.notes.length) return false;
+      return part.notes.every((n,j) => {
+        const m = other.notes[j];
+        return n.p === m.p && n.len === m.len && n.span === m.span;
+      });
+    });
+  }
+
+  // Fresh reads give callers detached objects and pick up edits from other
+  // tabs. Never replace damaged or unrecognised history with an empty list.
+  function read() {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return [];
+    let entries;
+    try { entries = JSON.parse(raw); } catch { return null; }
+    if (!Array.isArray(entries) || !entries.every(e =>
+      typeof e?.id === 'string' && typeof e.name === 'string' &&
+      Number.isFinite(e.when) && typeof e.manual === 'boolean' &&
+      validSong(e.song))) return null;
+    return entries;
+  }
+
+  function save(song, name, manual=false) {
+    if (!validSong(song)) return failure('invalid');
+    try {
+      const entries = read();
+      if (!entries) return failure('corrupt');
+      const last = entries.find(e => e.song.id === song.id);
+      if (!manual && last && sameMusic(last.song,song)) {
+        return {ok:true,id:last.id,reason:'duplicate'};
+      }
+      const when = Date.now();
+      const id = globalThis.crypto?.randomUUID?.() ||
+        when.toString(36) + '-' + Math.random().toString(36).slice(2);
+      const label = String(name ?? '').trim() || (manual ? '手动保存' : '自动保存');
+      entries.unshift({id,name:label,when,manual:!!manual,song});
+      let count = 0;
+      const kept = entries.filter(e => e.song.id !== song.id || e.manual || ++count <= autoLimit);
+      let raw;
+      try { raw = JSON.stringify(kept); } catch { return failure('invalid'); }
+      const shelves = (localStorage.getItem('melodyink.v1')?.length || 0) +
+        (localStorage.getItem('melodyink.v2')?.length || 0);
+      if (raw.length > historyLimit || raw.length + shelves > combinedLimit) {
+        return failure('quota');
+      }
+      // One atomic write. If it fails, even the oldest automatic entry survives.
+      localStorage.setItem(key,raw);
+      return {ok:true,id};
+    } catch (error) {
+      return failure(error?.name === 'QuotaExceededError' ||
+        error?.name === 'NS_ERROR_DOM_QUOTA_REACHED' || error?.code === 22 ? 'quota' : 'storage');
+    }
+  }
+
+  function list(songId) {
+    try { return (read() || []).filter(e => e.song.id === songId); }
+    catch { return []; }
+  }
+
+  function remove(songId,id) {
+    try {
+      const entries = read();
+      if (!entries) return false;
+      const i = entries.findIndex(e => e.id === id && e.song.id === songId);
+      if (i < 0) return false;
+      entries.splice(i,1);
+      if (entries.length) localStorage.setItem(key,JSON.stringify(entries));
+      else localStorage.removeItem(key);
+      return true;
+    } catch { return false; }
+  }
+
+  function clear() {
+    try { localStorage.removeItem(key); return true; }
+    catch { return false; }
+  }
+  return {save,list,remove,clear,sameMusic};
+})();

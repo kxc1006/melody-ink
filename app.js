@@ -1,6 +1,8 @@
 'use strict';
 const $=id=>document.getElementById(id), bind=(id,fn)=>$(id).addEventListener('click',fn);
 const icons={
+  history:'M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v5l4 2',
+  align:'M4 4v16M12 4v16M20 4v16M4 8h5v2H4zM12 15h5v2h-5z',
   eye:'M2 12Q12 -3 22 12Q12 27 2 12ZM8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0',
   idea:'M9 17h6M10 21h4M9 14c0-2-4-3-4-7C5 0 19 0 19 7c0 4-4 5-4 7M12 7v5M10 9h4',
   copy:'M8 8h12v13H8zM4 16H3V3h12v1',
@@ -117,18 +119,43 @@ function indexNotes(){
 }
 indexNotes();
 function snapshot(){return {song:copy(song),selected,stacked}}
-function commit(change,redraw=true,keepPosition=true){
+// Edits to the demo get a stable project id, even after undoing the first edit.
+function ownProject(){
+  if(isDemo()){song.id=idOf();song.title='初晴 · 改编'}
+}
+let historyWarning=false;
+function checkpoint(before,what){
+  if(!noteCount(before)&&!what)return;
+  const result=Versions.save(before,what||'编辑前');
+  if(!result.ok&&!historyWarning){
+    historyWarning=true;notice('版本未保存，请检查本机空间或清理旧版本');
+  }
+  if(result.ok)historyWarning=false;
+}
+function changeLabel(before){
+  if(song.bpm!==before.bpm)return '调整速度前';
+  if(song.parts.length!==before.parts.length)return '改动声部前';
+  const delta=noteCount(song)-noteCount(before);
+  if(delta>0)return '添加音符前';
+  if(delta<0)return '删除音符前';
+  return '编辑前';
+}
+function commit(change,redraw=true,keepPosition=true,what=''){
   endSnippet();range=null;
   if(undo.length>=64)undo.shift();
-  undo.push(snapshot());redo=[];
-  if(isDemo()){song.id=idOf();song.title='初晴 · 改编'}
+  ownProject();
+  const before=snapshot();
+  undo.push(before);redo=[];
   change();indexNotes();
+  if(what!==false&&noteCount(before.song))checkpoint(before.song,what||changeLabel(before.song));
   if(!keepPosition)position=0;
   playing=-1;save();if(redraw)render();
 }
 function historyStep(from,to){
   if(!from.length||drag)return;
-  stop();range=null;cancelTap();to.push(snapshot());
+  stop();range=null;cancelTap();
+  if(from===undo&&!redo.length)checkpoint(song,'撤销前');
+  to.push(snapshot());
   const prev=from.pop();song=prev.song;stacked=prev.stacked;selected=prev.selected;tapped=false;
   indexNotes();save();reveal(selected);render();
 }
@@ -165,7 +192,7 @@ wave();
 // Display preferences are local to the device and never change the composition.
 const viewChoices=[
   ['mast','大标题与波形',true],['guide','操作提示',true],['mixer','乐器与音量',true],['clips','选段与剪贴板',true],
-  ['overview','全曲总览',true],['names','音高画布音名',false],
+  ['pulse','节拍小圆点',true],['overview','全曲总览',true],['names','音高画布音名',false],
   ['chords','和弦建议',true],['degrees','和弦级数',true],['numbers','弦号',true],['rhythm','弦谱节奏',true],
   ['cursor','播放指针',true]
 ];
@@ -175,7 +202,7 @@ try{Object.assign(view,JSON.parse(localStorage.getItem(viewKey)||'{}'))}catch{}
 for(const [id,,initial] of viewChoices)if(typeof view[id]!=='boolean')view[id]=initial;
 view.names=showNames;
 const field=$('visibility');
-$('visChoices').innerHTML=viewChoices.map(([id,title],i)=>(i===6?'<b>看谱</b>':'')+
+$('visChoices').innerHTML=viewChoices.map(([id,title],i)=>(id==='chords'?'<b>看谱</b>':'')+
   '<label>'+title+'<input type="checkbox" role="switch" id="view-'+id+'"></label>').join('');
 function updateView(persist=false){
   view.names=showNames;
@@ -185,6 +212,7 @@ function updateView(persist=false){
   $('guide').hidden=!view.guide;
   $('mixer').hidden=!view.mixer;
   $('overview').hidden=!view.overview;
+  $('beatPulse').hidden=!view.pulse;
   $('clips').hidden=!view.clips||reading;
   $('desk').classList.toggle('withoutMixer',!view.mixer);
   $('desk').classList.toggle('withoutClips',!view.clips||reading);
@@ -215,10 +243,33 @@ let metronome=false,freeStop=null,lastBeat=-1;
 function lightBeat(n=-1){
   if(n===lastBeat)return;
   lastBeat=n;
-  $('beatNo').textContent=n<0?'':n+1;
-  $('clicker').classList.toggle('strong',n===0);
+  if(n>=0)paintPulse(n);
+  $('beatNo').textContent=n<0||!metronome?'':n+1;
+  $('clicker').classList.toggle('strong',metronome&&n===0);
 }
-function quietPractice(){freeStop?.();freeStop=null;lightBeat()}
+// Idle visual pulse needs no audio permission. Never run two competing clocks.
+let pulseBpm=0,pulseOrigin=0,pulseIndex=-1,pulseTimer=0;
+function paintPulse(index){
+  if(index===pulseIndex)return;
+  pulseIndex=index;
+  Array.from($('beatDots').children).forEach((node,i)=>node.classList.toggle('lit',i===index));
+}
+function syncPulse(beat){
+  if(pulseBpm!==song.bpm||Number.isFinite(beat)){
+    pulseBpm=song.bpm;
+    pulseOrigin=performance.now()-(beat||0)*60000/pulseBpm;
+    $('beatPulse').setAttribute('aria-label',pulseBpm+' BPM，每小节四拍');
+  }
+  clearTimeout(pulseTimer);
+  if(document.hidden||!view.pulse||$('modal').open)return;
+  if(!running&&!freeStop){
+    const ms=60000/pulseBpm, elapsed=performance.now()-pulseOrigin;
+    paintPulse(Math.floor(elapsed/ms)%4);
+    pulseTimer=setTimeout(syncPulse,Math.max(8,ms-elapsed%ms+1));
+  }
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncPulse()});
+function quietPractice(){freeStop?.();freeStop=null;lightBeat();syncPulse()}
 function practice(){
   if(metronome&&!freeStop&&!running)freeStop=Music.practice(song.bpm,lightBeat);
 }
@@ -365,6 +416,10 @@ function panel(){
   document.querySelector('.tools').hidden=reading;
 
   const notes=track.notes,has=notes.length>0,pitch=mode==='find',busy=!!record;
+  $('align').disabled=busy||!totalTime;
+  $('align').hidden=reading;
+  $('history').disabled=busy;
+  syncPulse();
   $('name').textContent=song.title+(isDemo()?' · 示例':'');
   $('stack').setAttribute('aria-pressed',isStack());
   $('stack').disabled=busy;
@@ -538,7 +593,8 @@ function showPosition(t,force=false){
   position=clamp(t,0,totalTime);
   syncTransport();
   const beat=position*song.bpm/60;
-  if(metronome&&running)lightBeat(Math.floor(beat)%4);
+  if(running)lightBeat(Math.floor(beat)%4);
+  else if(!freeStop)syncPulse(beat);
   const idx=indexAt(beat);
   if(mode==='read'){
     playing=idx;if(idx>=0)selected=idx;
@@ -687,7 +743,7 @@ function tapBegin(id){
   if(mode!=='beat'||!track.notes.length||drag||record?.down)return;
   stop();playing=-1;Music.wake();
   const now=performance.now();
-  if(!record)practice();
+  if(!record){practice();if(!freeStop)syncPulse(track.offset)}
   if(!record)record={i:0,down:false,notes:copy(track.notes)};
   const i=record.i;
   if(i>0){
@@ -711,8 +767,8 @@ function tapEnd(id){
     const prev=i?record.notes[i-1].span:1;
     n.span=Math.max(n.len,Math.min(1,prev));
     quietPractice();const result=record.notes;record=null;tapped=true;
-    commit(()=>{track.notes=result;selected=i});
-    notice('节奏已记下，点播放听听');return;
+    commit(()=>{track.notes=result;selected=i},true,true,'重敲节奏前');
+    notice('节奏已记下，可以试听或对齐节拍');return;
   }
   record.i++;reveal(record.i);render();
 }
@@ -811,8 +867,7 @@ function mixLive(i,attrs){
   // One change in the history for each complete fader gesture.
   if(mixGesture!==i){
     if(undo.length>=64)undo.shift();
-    undo.push(snapshot());redo=[];mixGesture=i;
-    if(isDemo()){song.id=idOf();song.title='初晴 · 改编'}
+    ownProject();undo.push(snapshot());redo=[];mixGesture=i;
   }
   Object.assign(song.parts[i],attrs);
   Music.mix(i,song.parts[i]);
@@ -825,6 +880,7 @@ function mixLive(i,attrs){
 }
 function mixFinish(){
   if(mixGesture===null)return;
+  if(undo.length)checkpoint(undo.at(-1).song,'调整音量前');
   mixGesture=null;save();render();
 }
 function renderMixer(){
@@ -1351,7 +1407,7 @@ function arrangeView(){
       song.parts=next.parts;
       tapped=false;mode='find';stacked=song.parts.length>1;
       reveal(selected);emptyPitch=song.parts[song.active].notes[selected]?.p??67;
-    });
+    },true,true,'全曲改写前');
     notice('已改写 '+count+' 个声部，可一次撤销');
   });
   if(!state.draft)generate(state.style);
@@ -1737,6 +1793,327 @@ bind('rename',()=>{
   }
   input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)confirm()};bind('done',confirm);
 });
+// Both timing modes work on drafts. Closing this panel leaves the score untouched.
+function beatOnsets(part){
+  const a=[part.offset||0];
+  for(const note of part.notes)a.push(a.at(-1)+note.span);
+  return a;
+}
+function canHear(s){return s.parts.some(p=>p.notes.length&&!p.muted&&p.volume>0)}
+function listenDraft(button,score,from=0,click=()=>false,onTime=()=>{}){
+  const same=button.classList.contains('listening');
+  endSnippet();
+  if(same)return;
+  const label=button.innerHTML;
+  button.classList.add('listening');
+  button.innerHTML=icon('pause')+'暂停';
+  const finish=()=>{
+    stopSnippet=null;
+    button.classList.remove('listening');
+    button.innerHTML=label;onTime(null);
+  };
+  const halt=Music.run(score,{from,rate,metronome:click,show:onTime,done:finish});
+  stopSnippet=()=>{halt();finish()};
+}
+function timingDialog(){
+  if(!canEdit()||!totalTime)return;
+  const partIndex=track.notes.length?song.active:song.parts.findIndex(p=>p.notes.length);
+  const src=song.parts[partIndex], unit=60/song.bpm, ms=1000*unit;
+  const region=track.notes.length&&range?chosen():null;
+  const choices={...(region?{selection:'选段'}:{}),...(track.notes.length?{track:'当前声部'}:{}),...(song.parts.length>1?{all:'全部声部'}:{})};
+  let scope=region?'selection':track.notes.length?'track':'all';
+  let idx=clamp(selected,0,src.notes.length-1), manual=false;
+  let gridStep,amount,autoResult,manualDraft=copy(song),manualBase,manualDelta=0;
+  let shown,windowStart,windowEnd,listenBeat;
+  const gridOptions=[['整拍',1],['半拍',.5],['三连音',1/3],['1/4 拍',.25]];
+  const starts=allStarts[partIndex];
+  const original=song;
+  modal('对齐节拍',
+    options({auto:'智能对齐',hand:'手动微调'},'auto','timingMode')+
+    '<div id="autoSetup" class="timingSetup">'+
+      (Object.keys(choices).length>1?options(choices,scope,'timingScope'):'')+
+      '<div class="qLine"><b>每格时长</b><button id="suggestGrid">恢复智能推荐</button></div>'+
+      options(Object.fromEntries(gridOptions.map(([name],i)=>['g'+i,name])),'','timingGrid')+
+      '<div class="qLine"><label for="amount">对齐力度</label><input id="amount" type="range" min="0" max="100" step="1"><output id="percent" for="amount"></output></div>'+
+      '<p id="why"></p>'+
+    '</div>'+
+    '<div id="handSetup" class="timingSetup" hidden>'+
+      '<div class="qLine"><button id="earlierNote" class="plain" aria-label="上一个音">'+icon('prior')+'</button>'+
+      '<label id="handIndex">第 <input id="noteIndex" type="number" aria-label="微调第几个音" min="1" max="'+src.notes.length+'"> 个音</label>'+
+      '<button id="laterNote" class="plain" aria-label="下一个音">'+icon('next')+'</button></div>'+
+      '<div class="qLine"><b id="handPitch"></b><output id="handOffset" for="nudge"></output></div>'+
+      '<div class="qLine"><button id="preNudge" class="plain">提前</button><input id="nudge" type="range" aria-label="手动调整起音毫秒数" step="1"><button id="postNudge" class="plain">推迟</button></div>'+
+      '<p>拖动滑杆，或每次移动 10 毫秒。相邻音的起点不动，可连续调整多个音。</p>'+
+    '</div>'+
+    '<div id="timingFigure"><svg id="timingMap" viewBox="0 0 410 84" aria-label="对齐前后起音对比"></svg><i id="listenLine" hidden></i></div>'+
+    '<div id="timingStats" role="status"></div>'+
+    '<div class="qLine" id="timingChecks"><label><input type="checkbox" id="previewClick" checked>试听带节拍器</label><label id="tailLabel"><input id="snapTail" type="checkbox">对齐音尾</label><button id="handClear" hidden>重置微调</button></div>'+
+    '<div class="qButtons"><button class="plain" id="beforeTime">'+icon('play')+'听原版</button><button class="plain" id="afterTime">'+icon('play')+'听调整后</button></div>'+
+    '<button class="primary" id="applyTiming">应用调整</button>',endSnippet);
+  const steps=$('timingGrid'),slider=$('nudge');
+  function diagram(){
+    // The two lanes use one absolute time axis, so rests and offsets stay visible.
+    let first=manual?idx:scope==='selection'?region[0]:0;
+    let last=manual?idx:scope==='selection'?region[1]:src.notes.length-1;
+    const end=beatOnsets(shown.parts[partIndex]);
+    let focus=first;
+    if(!manual&&scope==='all'){
+      let earliest=Infinity;
+      for(const [p,part] of shown.parts.entries()){
+        const onsets=beatOnsets(part);
+        for(let i=0;i<part.notes.length;i++){
+          if(Math.abs(allStarts[p][i]-onsets[i])>1e-7||
+             Math.abs(song.parts[p].notes[i].len-part.notes[i].len)>1e-7){
+            earliest=Math.min(earliest,allStarts[p][i],onsets[i]);break;
+          }
+        }
+      }
+      focus=Number.isFinite(earliest)?earliest:0;
+    }else if(!manual){
+      for(let i=first;i<=last;i++){
+        if(Math.abs(starts[i]-end[i])>1e-7||Math.abs(src.notes[i].len-shown.parts[partIndex].notes[i].len)>1e-7){focus=i;break}
+      }
+    }
+    const middle=!manual&&scope==='all'?focus:Math.min(starts[focus],end[focus]);
+    windowStart=Math.max(0,Math.floor(middle)-1);
+    windowEnd=windowStart+(manual?4:8);
+    listenBeat=windowStart;
+    const x=t=>48+(t-windowStart)*354/(windowEnd-windowStart);
+    const div=manual?4:Math.round(1/gridStep);
+    let html='<text x="0" y="38">原版</text><text x="0" y="68" fill="#b23f25">调整</text>';
+    for(let j=0;j<=(windowEnd-windowStart)*div;j++){
+      const beat=windowStart+j/div,pos=x(beat);
+      if(!(j%div))html+='<text x="'+pos+'" y="12" text-anchor="middle">'+(beat%4+1)+'</text>';
+      html+='<path d="M'+pos+' 18V80" stroke="'+(j%div?'#e5dfd4':beat%4?'#c5bcaf':'#928372')+'"/>';
+    }
+    for(const [line,s] of [original,shown].entries()){
+      const parts=scope==='all'&&!manual?s.parts:[s.parts[partIndex]];
+      const height=Math.min(9,22/parts.length);
+      for(const [p,part] of parts.entries()){
+        let t=part.offset||0;
+        for(let i=0;i<part.notes.length&&t<windowEnd;i++){
+          const n=part.notes[i],right=Math.min(windowEnd,t+n.len);
+          if(right>windowStart){
+            const left=x(Math.max(t,windowStart)), hi=manual?i===idx:i>=first&&i<=last||scope==='all';
+            const color=line?(parts.length>1?paint(p):'#b23f25'):'#6f685e';
+            const y=34+line*30+(p-parts.length*.5)*height;
+            html+='<rect x="'+left+'" y="'+y+'" width="'+Math.max(1.2,x(right)-left-1)+'" height="'+height*.88+'" fill="'+color+'" opacity="'+(hi?1:.32)+'"/>';
+          }
+          t+=n.span;
+        }
+      }
+    }
+    $('timingMap').innerHTML=html;
+  }
+  function update(){
+    endSnippet();
+    let summary,changed;
+    if(manual){
+      shown=manualDraft;
+      const at=beatOnsets(shown.parts[partIndex]);
+      changed=src.notes.reduce((n,note,i)=>n+(Math.abs(at[i]-starts[i])>1e-8||Math.abs(note.len-shown.parts[partIndex].notes[i].len)>1e-8?1:0),0);
+      const delta=Math.round((at[idx]-starts[idx])*ms);
+      $('handOffset').textContent=delta===0?'原位':(delta<0?'提前 ':'推迟 ')+Math.abs(delta)+' ms';
+      summary=changed?'已微调 '+changed+' 个音':'选择一个音，左右拖动调整起点';
+    }else{
+      const q=Quantize.apply(original,{scope,range:region,step:gridStep,strength:amount,length:$('snapTail').checked});
+      changed=q.changed;shown=q.song;
+      $('amount').value=Math.round(100*amount);
+      $('percent').textContent=$('amount').value+'%';
+      for(const [i,btn] of Array.from(steps.children).entries())btn.setAttribute('aria-pressed',gridOptions[i][1]===gridStep);
+      const recommended=gridStep===autoResult.step&&Math.abs(amount-autoResult.strength)<.0001;
+      $('why').textContent=recommended?autoResult.reason:'力度越大，音符越靠近拍点。密集的音会自动细分。';
+      summary=changed?'调整 '+changed+' / '+q.total+' 个音，最大位移 '+Math.round(ms*q.maxMove)+' ms':amount===0?'力度为零，保留原节奏':'已经对齐当前网格';
+    }
+    $('timingStats').textContent=song.bpm+' BPM · '+summary;
+    $('beforeTime').disabled=$('afterTime').disabled=!canHear(original);
+    if(!canHear(original))$('timingStats').textContent+=' · 全部静音';
+    $('applyTiming').disabled=!changed;
+    diagram();
+  }
+  function recommend(){
+    autoResult=Quantize.recommend(original,{scope,range:region});
+    gridStep=autoResult.step;amount=autoResult.strength;$('snapTail').checked=false;
+    update();
+  }
+  function pickNote(n){
+    idx=clamp(Math.round(n)||0,0,src.notes.length-1);
+    $('noteIndex').value=idx+1;
+    $('earlierNote').disabled=idx===0;$('laterNote').disabled=idx===src.notes.length-1;
+    $('handPitch').textContent=toneNames[src.tone]+' · '+label(src.notes[idx].p,src);
+    manualBase=manualDraft;manualDelta=0;
+    const bound=d=>Quantize.move(manualBase,partIndex,idx,d).delta*ms;
+    slider.min=Math.ceil(bound(-1));slider.max=Math.floor(bound(1));slider.value=0;
+    nudge(0);
+  }
+  function nudge(value){
+    manualDelta=clamp(value,+slider.min,+slider.max);slider.value=manualDelta;
+    manualDraft=Quantize.move(manualBase,partIndex,idx,manualDelta/ms).song;
+    $('preNudge').disabled=manualDelta<=+slider.min;
+    $('postNudge').disabled=manualDelta>=+slider.max;
+    update();
+  }
+  choose('timingMode',choice=>{
+    manual=choice==='hand';
+    $('autoSetup').hidden=$('tailLabel').hidden=manual;
+    $('handSetup').hidden=$('handClear').hidden=!manual;
+    if(manual)pickNote(idx);else update();
+  });
+  if($('timingScope'))choose('timingScope',next=>{scope=next;recommend()});
+  choose('timingGrid',val=>{gridStep=gridOptions[+val.slice(1)][1];update()});
+  $('amount').oninput=e=>{amount=+e.target.value/100;update()};
+  $('snapTail').onchange=update;
+  bind('suggestGrid',recommend);
+  bind('earlierNote',()=>pickNote(idx-1));bind('laterNote',()=>pickNote(idx+1));
+  $('noteIndex').onchange=e=>pickNote(+e.target.value-1);
+  slider.oninput=e=>nudge(+e.target.value);
+  bind('preNudge',()=>nudge(manualDelta-10));bind('postNudge',()=>nudge(manualDelta+10));
+  bind('handClear',()=>{manualDraft=copy(original);pickNote(idx)});
+  function hear(button,score){
+    // Start both passes at the same beat, just ahead of the region being edited.
+    listenDraft(button,score,listenBeat*unit,()=>$('previewClick').checked,t=>{
+      const beat=t/unit,marker=$('listenLine');
+      marker.hidden=t===null||beat<windowStart||beat>windowEnd;
+      marker.style.left=(48+354*(beat-windowStart)/(windowEnd-windowStart))/4.1+'%';
+    });
+  }
+  bind('beforeTime',()=>hear($('beforeTime'),original));
+  bind('afterTime',()=>hear($('afterTime'),shown));
+  bind('applyTiming',()=>{
+    const parts=shown.parts;
+    close();
+    commit(()=>{
+      song.parts=parts;tapped=false;
+      if(manual){song.active=partIndex;selected=idx}
+      else if(scope==='selection')range=region;
+      reveal(selected);
+    },true,true,manual?'手动微调前':'智能对齐前');
+    notice('已调整节奏，可撤销或在版本中回听');
+  });
+  recommend();
+}
+bind('align',timingDialog);
+
+// A named copy is kept until explicitly removed. Restoring replaces only the
+// music of the current project, keeping its id and its current project name.
+function versionDialog(){
+  if(!canEdit())return;
+  const date=t=>{
+    const d=new Date(t);
+    return fmt(d.getMonth()+1)+'/'+fmt(d.getDate())+' '+fmt(d.getHours())+':'+fmt(d.getMinutes())+':'+fmt(d.getSeconds());
+  };
+  const info=s=>s.bpm+' BPM · '+s.parts.length+' 声部 · '+noteCount(s)+' 个音';
+  modal('作品版本',
+    '<div class="currentTake"><div><b id="takeTitle"></b><small id="takeInfo"></small></div><button class="plain" id="hearCurrent">'+icon('play')+'听当前</button></div>'+
+    '<div class="nameTake"><input type="text" aria-label="版本名称" id="takeName" placeholder="版本名，如副歌第二版" maxlength="36" autocomplete="off"><button class="primary" id="keepTake">保存版本</button></div>'+
+    '<p id="takeNote" role="status">切换前会先保留当前稿。命名版单独保留，每首另存最近 12 个自动版本。仅保存在此浏览器。</p>'+
+    '<div id="takeList"></div>',endSnippet);
+  $('takeTitle').textContent=song.title+' · 当前稿';
+  $('takeInfo').textContent=info(song);
+  $('hearCurrent').disabled=!canHear(song);
+  bind('hearCurrent',()=>listenDraft($('hearCurrent'),song));
+  function report(text){$('takeNote').textContent=text}
+  function failed(reason){
+    report(reason==='quota'?'本机版本空间不足。请先清理不需要的版本，当前稿未被替换。':'无法保存版本，请检查浏览器本地存储。当前稿未被替换。');
+  }
+  function keep(){
+    endSnippet();
+    const name=$('takeName').value.trim()||'手动保存 '+date(Date.now()).slice(6);
+    // The demo must remain reusable. Save a private copy with its own history.
+    const fresh=isDemo();
+    const target=fresh?{...song,id:idOf(),title:'初晴 · 改编'}:song;
+    const result=Versions.save(target,name,true);
+    if(!result.ok){failed(result.reason);return}
+    if(fresh){
+      song.id=target.id;song.title=target.title;save();panel();
+      $('takeTitle').textContent=song.title+' · 当前稿';
+    }
+    $('takeName').value='';
+    report('已保存「'+name+'」，可以继续修改或切换版本。');
+    rows();
+  }
+  function restore(item){
+    endSnippet();
+    const checkpoint=Versions.save(song,'切换版本前');
+    if(!checkpoint.ok){failed(checkpoint.reason);return}
+    close();
+    commit(()=>{
+      song.parts=copy(item.song.parts);song.bpm=item.song.bpm;
+      song.active=clamp(item.song.active||0,0,song.parts.length-1);
+      stacked=song.parts.length>1;scrollPos=0;position=cue=0;tapped=false;
+      selected=song.parts[song.active].notes.length?0:-1;
+      emptyPitch=song.parts[song.active].notes[0]?.p??67;
+      mode='find';reveal(selected);
+    },true,false,false);
+    notice('已切换到「'+item.name+'」，可以撤销');
+  }
+  function differences(other){
+    const result=new Set();
+    if(other.bpm!==song.bpm)result.add('速度');
+    if(other.parts.length!==song.parts.length)result.add('声部数');
+    const delta=noteCount(other)-noteCount(song);
+    if(delta)result.add((delta>0?'多 ':'少 ')+Math.abs(delta)+' 个音');
+    for(let i=0;i<Math.min(other.parts.length,song.parts.length);i++){
+      const a=other.parts[i],b=song.parts[i];
+      if(a.tone!==b.tone)result.add('音色');
+      if(a.muted!==b.muted||a.volume!==b.volume)result.add('音量');
+      if(a.shift!==b.shift||a.scale!==b.scale)result.add('调性');
+      if(a.offset!==b.offset)result.add('进入时间');
+      if(a.notes.length!==b.notes.length){if(!delta)result.add('音符分配');continue}
+      for(let j=0;j<a.notes.length;j++){
+        const x=a.notes[j],y=b.notes[j];
+        if(x.p!==y.p)result.add('音高');
+        if(x.span!==y.span||x.len!==y.len)result.add('节奏');
+      }
+    }
+    return Array.from(result).join('、');
+  }
+  function rows(){
+    const list=$('takeList'),entries=Versions.list(song.id);
+    list.replaceChildren();
+    if(!entries.length){
+      list.textContent='这里会列出每次修改前的版本，也可以现在保存一份。';return;
+    }
+    for(const item of entries){
+      const row=document.createElement('div');
+      row.className='takeRow';
+      const same=Versions.sameMusic(song,item.song);
+      row.innerHTML='<div class="takeHead"><b></b><span></span></div><small></small><small class="takeDiff"></small>'+
+        '<div class="takeActions"><button class="hear">'+icon('play')+'试听</button><button class="use"></button>'+
+        '<button class="deleteTake">'+icon('bin')+'</button></div>';
+      row.querySelector('b').textContent=item.name;
+      row.querySelector('span').textContent=item.manual?'命名版':'自动';
+      row.querySelector('small').textContent=date(item.when)+' · '+info(item.song);
+      const diff=row.querySelector('.takeDiff');
+      diff.hidden=same;
+      if(!same)diff.textContent='与当前稿的差别　'+differences(item.song);
+      const hear=row.querySelector('.hear'),use=row.querySelector('.use'),del=row.querySelector('.deleteTake');
+      hear.disabled=!canHear(item.song);
+      if(hear.disabled)hear.textContent=noteCount(item.song)?'已静音':'无音符';
+      hear.onclick=()=>listenDraft(hear,item.song);
+      use.textContent=same?'与当前相同':'切换到此版';use.disabled=same;
+      use.onclick=()=>restore(item);
+      del.setAttribute('aria-label','删除版本 '+item.name);
+      del.onclick=()=>{
+        endSnippet();
+        const actions=row.querySelector('.takeActions');
+        actions.innerHTML='<button class="cancelDel">取消</button><button class="confirmDel">确认删除此版</button>';
+        actions.querySelector('.cancelDel').onclick=()=>{endSnippet();rows()};
+        actions.querySelector('.confirmDel').onclick=()=>{
+          endSnippet();
+          if(Versions.remove(song.id,item.id)){report('已删除所选版本，当前稿不变。');rows()}
+          else report('未能删除此版，请重新打开版本列表。');
+        };
+      };
+      list.append(row);
+    }
+  }
+  bind('keepTake',keep);
+  $('takeName').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)keep()};
+  rows();
+}
+bind('history',versionDialog);
+
 function library(){
   modal('我的作品','<button id="addSong" class="primary">＋ 新建空白旋律</button><p>自动保存在当前浏览器。清理数据前，请先导出重要的旋律。</p><div id="list"></div>');
   bind('addSong',()=>{close();blank()});
@@ -1750,8 +2127,8 @@ function library(){
       const b=document.createElement('button');b.className='tr';b.setAttribute('aria-label','删除 '+s.title);b.innerHTML='<i data-icon="bin"></i>';
       b.onclick=()=>{
         modal('删除这首旋律？','<p id="warning"></p><div class="pair"><button class="plain" id="cancelTrash">取消</button><button id="trash" class="primary">确认删除</button></div>');
-        $('warning').textContent='《'+s.title+'》将从本机删除，删除后无法撤销。';
-        bind('cancelTrash',library);bind('trash',()=>{shelf=shelf.filter(x=>x.id!==s.id);if(song.id===s.id)changeTrack(shelf[0]||example);storeLocally();library()})
+        $('warning').textContent='《'+s.title+'》及其所有版本将从本机删除，删除后无法撤销。';
+        bind('cancelTrash',library);bind('trash',()=>{for(const item of Versions.list(s.id))Versions.remove(s.id,item.id);shelf=shelf.filter(x=>x.id!==s.id);if(song.id===s.id)changeTrack(shelf[0]||example);storeLocally();library()})
       };
       row.append(b)
     }
@@ -1783,7 +2160,7 @@ bind('export',()=>{
   Music.wav(current).then(blob=>{if(!links.isConnected||!md.open)return;link(blob,'wav','下载 WAV 音频');note.textContent=''}).catch(()=>{note.textContent='当前浏览器无法生成 WAV，请尝试导出 MIDI。'});
 });
 bind('help',()=>{
-  modal('写一段旋律','<div class="helpText"><p><b>先找音高</b><br>哼出一个音，在「＋」列或右侧空白上下滑动试听，松手记下。已有音符的整列都能点按或上下拖动改音。横向滑动或滚动鼠标滚轮，查看更长的旋律。</p><p><b>再敲节奏</b><br>一音一下。按多久，音就响多久。松手后等一等再敲，下一个音就会晚一点。点「编辑」可以精调音长、停顿或复制这个音。</p><p><b>听一段，改一段</b><br>拖动进度条跳到任意位置，右边的倍速只影响试听。点 BPM 调整作品速度。</p><p><b>节拍器</b><br>点速度数字旁的节拍器即可打拍。播放、循环和敲节奏时每四拍强调第一拍，暂停即停。节拍声不会导出。点数字可改 BPM。</p><p><b>看谱</b><br>点「03 看谱」为当前声部排谱。吉他和贝斯按标准调弦从上到下排列，第 1 弦最细，0 代表空弦。吉他按 22 品、贝斯按 20 品排指，超出音域可用谱面八度调节。钢琴用高、低音谱表呈现当前旋律。时值近似到十六分音符，延音线连接的是同一个音。点谱面定位，播放时自动翻页。点谱面下方的下载图标可保存完整网页版乐谱，在浏览器中打印或另存为 PDF。</p><p><b>和弦与级数</b><br>根据未静音声部的音高、重拍和时长，每小节给一个参考和弦。可选大调或小调查看级数。调性和八度只影响读谱，和弦不会生成伴奏。</p><p><b>显示内容</b><br>顶部眼睛图标可分别开关乐器、总览、操作提示、谱面标记等。显示偏好保存在当前浏览器。</p><p><b>加一件乐器</b><br>点乐器栏的「＋」加入新乐器。可以复制旋律改出和声，也可以先拖动进度，从那里加入。点名称切换声部，用滑杆调音量，点喇叭静音。「···」可换音色或移除声部。</p><p><b>看合奏</b><br>点「全部声部」，用不同颜色显示各声部实际音高和发声时间。可以直接点另一声部的音切换。再次点击回到单独编辑。</p><p><b>键盘</b><br>上下键试听，回车在末尾加音，左右键选择已有音，删除键删除。空格控制播放，在敲节奏时用空格敲击。用 Shift 加点击选择一段，或直接输入起止编号。Ctrl / ⌘ 加 C、V 可跨声部复制、粘贴。</p><p><b>找灵感</b><br>点「灵感」才会在本机分析当前旋律。可对比原句和示例，或在「随机漫游」中听到喜欢的一段后点「采纳」，再选起止音。保留到作品或复制后再关闭窗口。</p><p><b>全曲改写</b><br>点「灵感」里的「全曲改写」，在保留节奏、加点切分和改换和声之间选择。默认改写所有有音符的声部，包含静音轨。取消勾选可保留该轨。点「听原曲」或「听改写」可在同一进度切换。点「换一版」重新生成。采纳后可以一次撤销，直接关闭则不修改作品。</p><p>音符数量没有预设上限，作品保存在当前浏览器，受设备和存储空间限制。全程无需麦克风。</p><p>音色取自 Frank Wen 的 FluidR3 GM 单音采样，采用 MIT 许可。</p></div><button id="tryDemo" class="plain">打开示例</button><button class="primary" id="fresh">新建空白旋律</button>');
+  modal('写一段旋律','<div class="helpText"><p><b>先找音高</b><br>哼出一个音，在「＋」列或右侧空白上下滑动试听，松手记下。已有音符的整列都能点按或上下拖动改音。横向滑动或滚动鼠标滚轮，查看更长的旋律。</p><p><b>再敲节奏</b><br>一音一下。按多久，音就响多久。松手后等一等再敲，下一个音就会晚一点。点「编辑」可以精调音长、停顿或复制这个音。</p><p><b>听一段，改一段</b><br>拖动进度条跳到任意位置，右边的倍速只影响试听。点 BPM 调整作品速度。</p><p><b>节拍器</b><br>点速度数字旁的节拍器即可打拍。播放、循环和敲节奏时每四拍强调第一拍，暂停即停。节拍声不会导出。点数字可改 BPM。</p><p><b>节拍提示与对齐</b><br>四个圆点按 BPM 轮流亮起，播放时跟随进度。可在「显示」里隐藏。点「对齐节拍」分析当前声部、选段或全部声部，选择网格和力度，或用「手动微调」逐音前后移动。试听两版后点应用，关闭则保持原样。</p><p><b>版本</b><br>点「版本」为现在的作品存一份命名稿。每首作品另保存最近 12 个自动版本，切换前会保留当前稿。版本只在此浏览器内保存。</p><p><b>看谱</b><br>点「03 看谱」为当前声部排谱。吉他和贝斯按标准调弦从上到下排列，第 1 弦最细，0 代表空弦。吉他按 22 品、贝斯按 20 品排指，超出音域可用谱面八度调节。钢琴用高、低音谱表呈现当前旋律。时值近似到十六分音符，延音线连接的是同一个音。点谱面定位，播放时自动翻页。点谱面下方的下载图标可保存完整网页版乐谱，在浏览器中打印或另存为 PDF。</p><p><b>和弦与级数</b><br>根据未静音声部的音高、重拍和时长，每小节给一个参考和弦。可选大调或小调查看级数。调性和八度只影响读谱，和弦不会生成伴奏。</p><p><b>显示内容</b><br>顶部眼睛图标可分别开关乐器、总览、操作提示、谱面标记等。显示偏好保存在当前浏览器。</p><p><b>加一件乐器</b><br>点乐器栏的「＋」加入新乐器。可以复制旋律改出和声，也可以先拖动进度，从那里加入。点名称切换声部，用滑杆调音量，点喇叭静音。「···」可换音色或移除声部。</p><p><b>看合奏</b><br>点「全部声部」，用不同颜色显示各声部实际音高和发声时间。可以直接点另一声部的音切换。再次点击回到单独编辑。</p><p><b>键盘</b><br>上下键试听，回车在末尾加音，左右键选择已有音，删除键删除。空格控制播放，在敲节奏时用空格敲击。用 Shift 加点击选择一段，或直接输入起止编号。Ctrl / ⌘ 加 C、V 可跨声部复制、粘贴。</p><p><b>找灵感</b><br>点「灵感」才会在本机分析当前旋律。可对比原句和示例，或在「随机漫游」中听到喜欢的一段后点「采纳」，再选起止音。保留到作品或复制后再关闭窗口。</p><p><b>全曲改写</b><br>点「灵感」里的「全曲改写」，在保留节奏、加点切分和改换和声之间选择。默认改写所有有音符的声部，包含静音轨。取消勾选可保留该轨。点「听原曲」或「听改写」可在同一进度切换。点「换一版」重新生成。采纳后可以一次撤销，直接关闭则不修改作品。</p><p>音符数量没有预设上限，作品保存在当前浏览器，受设备和存储空间限制。全程无需麦克风。</p><p>音色取自 Frank Wen 的 FluidR3 GM 单音采样，采用 MIT 许可。</p></div><button id="tryDemo" class="plain">打开示例</button><button class="primary" id="fresh">新建空白旋律</button>');
   bind('tryDemo',()=>{close();changeTrack(example)});bind('fresh',()=>{close();blank()});
 });
 document.addEventListener('keydown',e=>{
