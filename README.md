@@ -1,48 +1,48 @@
 # 音迹 · Melody Ink
 
-把脑海里哼得出的旋律记下来。先用手指或鼠标滑动试听，找到每个音，再按自己的节奏把它们敲出来。无需识谱，也无需打开麦克风。
+听着找音，跟着敲节奏，再添上贝斯或吉他。用鼠标或手指就能写多声部旋律，无需识谱或打开麦克风。
 
-Melody Ink is a browser-based melody sketchbook. Slide to find pitches by ear, tap to set the rhythm, then export MIDI or WAV. No microphone or account required.
-
-## 写下第一段旋律
-
-1. 打开示例《初晴》试听，或点「新建」从空白开始。
-2. 在「01 找音高」里按住画布空白处，上下滑动试听，松手把音符加到末尾。想改音高，直接上下拖动已有圆点。
-3. 切到「02 敲节奏」，按顺序为每个音敲一次。按住的时间决定音长，松手后等一等再敲下一个音，就能留出停顿。
-4. 循环播放检查旋律。可以调整速度、整段移调，或切换电钢琴、贝斯和长笛音色。贝斯会低一个八度。
-5. 点「导出」。选 MIDI（`.mid`）可在编曲软件里继续编辑音符，选 WAV（`.wav`）可保留当前合成音色。
-
-刚开始可以用五声音阶，减少需要比较的音。找不到想要的音时，试试「自然音」或「全部半音」。
+Melody Ink is a browser-based melody sketchbook. Find pitches by ear, tap a rhythm, layer instruments, and export a multitrack MIDI file or a WAV mix. No microphone, server-side storage, or build step is required.
 
 ## 本地运行
 
-无需安装依赖或构建。在项目根目录用 Python 3 启动静态服务器。
+在项目根目录启动静态服务器。
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-用支持 Web Audio 的浏览器打开 [本地应用](http://127.0.0.1:8000/)。生成 WAV 还需要浏览器支持 `OfflineAudioContext`。
+用支持 Web Audio 的浏览器打开 [音迹](http://127.0.0.1:8000/)。生成 WAV 还需要浏览器支持 OfflineAudioContext。
 
-## 保存与版本限制
+## 写一首合奏曲
 
-- v1.0.0 每首作品只有一条单声部旋律，最多 96 个音，每页显示 12 个音。
-- 作品自动保存在当前浏览器的 `localStorage` 中。换设备、浏览器、访问地址或端口后，作品不会自动跟随。
-- 清除站点数据会删除本地作品。请提前导出重要旋律。本版暂不支持将 MIDI 或 WAV 导回作品库。
+1. 打开示例《初晴》试听，或点「新建」开始空白作品。
+2. 在「找音高」画布的末尾上下滑动试听，松手记下。已有音符的整列都可以改音，左右滑动画布或滚动鼠标滚轮浏览长旋律。
+3. 切到「敲节奏」，每个音按一次。按住决定音长，松开到下一次按下之间的时间决定停顿。也可以点「编辑」调整。
+4. 点乐器名旁的「＋」添加声部。可以复制旋律再修改，也可以先拖动进度，让新声部从指定位置加入。点乐器名切换声部、换音色、调音量或静音。
+5. 拖动进度条复听，选择 0.5× 到 2× 调整试听速度。修改 BPM 会同时改变所有声部和导出速度。
+6. 导出 WAV 合奏音频或 MIDI 分轨文件。导出时会跳过静音声部，并保留原速。
+
+## v2.0.0
+
+- 支持电钢琴、贝斯、吉他、长笛和弦乐五种合成音色，每个声部独立编辑。
+- 支持连续滑动，取消首版的 96 个音符上限。实际容量受浏览器存储空间和设备性能限制。
+- 作品自动保存在当前浏览器的 localStorage。同一来源下可读取首版作品，并保留旧数据。换设备或清理站点数据前请先导出。当前无法从 MIDI 或 WAV 恢复可编辑工程。
+- [查看单声部首版](https://github.com/kxc1006/melody-ink/tree/fa3131b1cacd549d17d20ba5e6150e0ddba8ee38)
 
 ## 文件结构
 
 | 文件 | 用途 |
 | --- | --- |
 | `index.html`、`paper.css`、`mark.svg` | 页面、样式与图标 |
-| `app.js` | 音高画布、节奏输入、撤销与重做、本地作品库 |
-| `music.js` | 播放调度、MIDI 编码与 WAV 渲染 |
-| `voice.js` | 用 Web Audio 实时合成三种乐器音色 |
-| `fonts/` | 本地界面字体与各自的许可证 |
+| `app.js` | 音高与节奏编辑、声部管理、作品库 |
+| `music.js` | 多声部调度、MIDI 编码与 WAV 渲染 |
+| `voice.js` | Web Audio 实时乐器合成 |
+| `fonts/` | 本地字体及其许可证 |
 
 ## Quick start
 
-Run `python3 -m http.server 8000 --bind 127.0.0.1` from the project root and open [Melody Ink](http://127.0.0.1:8000/). Choose **新建** to start a melody. In **01**, slide on empty space and release to append a note, or drag a dot to retune it. In **02**, tap once per note and hold for longer sounds. Choose **导出** to export. Projects stay in this browser on this origin.
+Run `python3 -m http.server 8000 --bind 127.0.0.1` and visit [localhost](http://127.0.0.1:8000/). Use **01** to add notes at the end or retune any filled column. Use **02** to tap the rhythm. Select **＋** next to the instrument to layer a new part. Use **导出** for MIDI and WAV. Playback speed is independent of project tempo.
 
 ## 许可与字体
 

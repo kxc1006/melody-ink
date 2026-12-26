@@ -23,6 +23,19 @@
     [4, .009, .015, .09, .1]
   ];
 
+  const pluck = [
+    [1, .228, .003, .68, .075], [2, .094, .002, .54, .05],
+    [3, .052, .003, .32, .02], [4, .018, .002, .17, .01],
+    [5, .044, .0018, .16, .01], [7, .039, .002, .095, 0],
+    [11, .019, .0015, .044, 0], [13, .008, .002, .064, 0]
+  ];
+  const strings = [
+    [1, .124, .077, .28, .82], [.9975, .059, .11, .4, .79],
+    [1.003, .053, .092, .54, .72], [2, .061, .071, .42, .82],
+    [2.009, .029, .077, .51, .73], [3, .038, .064, .4, .68],
+    [4, .022, .06, .35, .62], [5.003, .016, .062, .38, .47],
+    [6, .009, .072, .42, .51], [7, .006, .065, .24, .41]
+  ];
   // Noise is local to the rendering context and reused between notes.
   const breath = new WeakMap();
   function wind(ctx) {
@@ -45,8 +58,8 @@
   function play(ctx, destination, midi, when = ctx.currentTime, timbre = 'keys') {
     const start = Math.max(ctx.currentTime, when);
     const hz = 440 * 2 ** ((midi - 69) / 12);
-    const tone = timbre === 'bass' ? bass : timbre === 'air' ? air : keys;
-    const release = tone === keys ? .158 : tone === air ? .115 : .094;
+    const tone = ({keys, air, pluck, strings, bass})[timbre] || keys;
+    const release = tone === strings ? .28 : tone === keys ? .158 : tone === air ? .115 : .094;
     const gate = ctx.createGain();
     gate.connect(destination);
     const sources = [];
@@ -100,7 +113,7 @@
         gate.disconnect();
         sources.length = 0;
       };
-      stop(start + 9.75);
+      stop(start + 180);
     } else gate.disconnect();
     return { stop };
   }

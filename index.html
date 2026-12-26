@@ -32,7 +32,8 @@
     <button id="beat" aria-pressed="false"><span>02</span>敲节奏</button>
    </div>
    <div class="sound">
-    <button id="tone"><i data-icon="piano"></i><span id="instrument">电钢琴</span><i data-icon="chevron"></i></button>
+    <button id="tone" title="切换声部或更换音色"><i data-icon="piano"></i><span id="instrument">电钢琴</span><i data-icon="chevron"></i></button>
+    <button id="addPart" title="添加乐器声部" aria-label="添加乐器声部"><i data-icon="plus"></i></button>
     <button id="tempo" aria-label="调整速度"><i data-icon="metro"></i><span id="bpm">96</span><span class="bpm">BPM</span></button>
    </div>
   </div>
@@ -52,11 +53,18 @@
      <button id="tap"><i data-icon="finger"></i><strong id="tapText">敲这里</strong><span id="step"></span></button>
     </div>
    </div>
-   <div id="navline"><button id="prev" aria-label="上一组音符"><i data-icon="prior"></i></button><span id="page"></span><button id="next" aria-label="下一组音符"><i data-icon="next"></i></button></div>
+   <div id="navline">
+    <output id="now">00:00</output><input id="seek" type="range" min="0" step="any" value="0" aria-label="拖动播放进度">
+    <span id="elapsed"></span>
+    <label class="rates"><select id="rate" aria-label="试听倍速" title="试听倍速，不改变作品速度">
+     <option value=".5">0.5×</option><option value=".75">0.75×</option><option value="1" selected>1×</option>
+     <option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+    </select><i data-icon="chevron"></i></label>
+   </div>
    <div class="transport">
     <button id="play"><i data-icon="play"></i><span>播放</span></button>
     <button id="loop" title="循环播放" aria-pressed="false" aria-label="循环"><i data-icon="loop"></i><span>循环</span></button>
-    <div id="elapsed"></div>
+    <button id="rewind" aria-label="回到开头" title="回到开头"><i data-icon="rewind"></i></button>
     <div class="tools">
      <button id="undo" aria-label="撤销" title="撤销"><i data-icon="undo"></i></button>
      <button id="redo" aria-label="重做" title="重做"><i data-icon="redo"></i></button>

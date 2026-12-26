@@ -194,3 +194,68 @@ nav{gap:3px}header{gap:8px}
 }
 @media(min-width:701px){.paper{padding-bottom:0}footer{padding-top:3px}}
 @media(max-width:360px){#abort{font-size:.81rem}}
+/* Continuous score and transport */
+#tone{gap:5px}
+#addPart{min-width:34px;margin:0 -12px 0 -18px;color:var(--accent)}
+#addPart i{font-size:15px}
+#navline{gap:13px;min-height:40px;margin:7px 0 0;justify-content:flex-start;font-size:.86rem}
+#now{color:var(--accent)}
+#elapsed{display:block;font-size:inherit}
+#seek{flex:1;min-width:0;width:0;margin:0;height:36px;touch-action:none;cursor:pointer;accent-color:var(--accent);appearance:none;background:transparent}
+#seek::-webkit-slider-runnable-track{height:3px;background:linear-gradient(to right,var(--accent) var(--fill),#cec5b5 var(--fill))}
+#seek::-webkit-slider-thumb{appearance:none;width:13px;height:13px;border-radius:100%;background:var(--accent);margin-top:-5px;box-shadow:0 0 0 2px var(--wash)}
+#seek::-moz-range-track{height:3px;background:#cec5b5}
+#seek::-moz-range-progress{height:3px;background:var(--accent)}
+#seek::-moz-range-thumb{background:var(--accent);border:0;width:13px;height:13px}
+#seek:disabled{opacity:.55;cursor:default}
+.rates{display:inline-flex;position:relative;align-items:center;color:var(--ink)}
+.rates select{cursor:pointer;background:none;appearance:none;border:none;min-height:39px;font-size:.93rem;text-align:right;text-align-last:right;padding:0 21px 0 0}
+.rates i{font-size:13px;pointer-events:none;position:absolute;right:0}
+#rewind{min-width:32px}
+.transport{margin:6px 0 17px}
+#graph{overscroll-behavior:contain}
+#box .partLine{display:flex;align-items:center;border-bottom:1px solid var(--hair);gap:8px;padding-bottom:4px}
+#box .partLine .partName{display:block;text-align:left;flex:1;min-width:105px}
+#box .partLine .partName[aria-pressed=true],#box .partLine .mute[aria-pressed=true]{color:var(--accent)}
+#box .partLine input{width:min(23vw,108px)}
+#box .partLine .mute{font-size:.89rem;min-width:40px}
+#box .partLine .trash{min-width:30px}
+#box .partLine small{margin-top:2px}
+#box .check{line-height:1.45}
+#box .group#picks button{flex-basis:29%}
+#box .partLine button:disabled{opacity:.35}
+#box .partLine .partName span{font: .85rem var(--mono);margin-right:7px}
+#box h3{margin-top:6px;font-size:1rem}
+#box .partLine input[type=range]{min-width:30px}
+@media(max-width:700px){
+ #addPart{min-width:29px;margin:0 -9px 0 -9px}
+ #tone{gap:2px}
+ #tone i[data-icon=chevron]{width:12px}
+ #navline{font-size:.78rem;gap:9px;margin:4px 0 0}
+ .rates select{font-size:.8rem;padding-right:16px}
+ .transport{margin:4px 0 13px;gap:7px}
+ #rewind{min-width:30px}
+ .intro p{padding-right:76px}
+ .intro button{bottom:-8px}
+ #rewind i{font-size:15px}
+ #loop{min-width:30px}
+}
+@media(max-width:380px){
+ #modes{gap:12px}#modes button{gap:3px;font-size:.93rem}
+ .tools button{min-width:31px;padding:0 3px}
+ #tempo:before{margin-right:2px}
+ #rewind{min-width:25px}
+}
+@media(max-width:350px){
+ #tempo i{display:none}#modes{gap:10px}
+ .transport{gap:4px}#play{min-width:74px}
+ .tools button{min-width:29px}
+ #box .partLine{gap:3px}
+ .sound{gap:6px}
+ #tone{font-size:.85rem}
+ #navline{gap:6px}
+}
+@media(max-height:760px) and (min-width:701px){
+ .masttype,#wave{max-height:12.5vh}.mast{padding:10px 0}
+ .intro{margin:12px 0}.transport{margin:2px 0 13px}
+}

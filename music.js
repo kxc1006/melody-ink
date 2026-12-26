@@ -1,103 +1,229 @@
 'use strict';
 const Music = (() => {
-  let ctx, live, began=0;
-  const freqNote = (n,s) => n.p + s.shift + (s.tone === 'bass' ? -12:0);
-  const seconds = (s,n) => n*60/s.bpm;
-  const duration = (s) => seconds(s,s.notes.reduce((t,n)=>t+n.span,0));
-  function wake(){
-    if(!ctx || ctx.state==='closed') {
+  let ctx, live, began = 0;
+  const freqNote = (n, part) => n.p + (part.shift || 0) + (part.tone === 'bass' ? -12 : 0);
+  const level = part => part.muted ? 0 : Math.max(0, Math.min(1, part.volume ?? 1));
+  const beats = part => part.notes.length
+    ? part.notes.reduce((t, n) => t + n.span, part.offset || 0) : 0;
+  const duration = song => song.parts.reduce((t, p) => Math.max(t, beats(p)), 0) * 60 / song.bpm;
+
+  function wake() {
+    if (!ctx || ctx.state === 'closed') {
       const Audio = window.AudioContext || window.webkitAudioContext;
-      ctx = new Audio({latencyHint:'interactive'});
+      ctx = new Audio({latencyHint: 'interactive'});
     }
-    if(ctx.state!=='running') ctx.resume().catch(()=>notice('请打开设备声音，再试一次'));
+    if (ctx.state !== 'running') ctx.resume().catch(() => {
+      if (typeof notice === 'function') notice('请打开设备声音，再试一次');
+    });
     return ctx;
   }
-  function emit(c,time,n,s){
-    return HumVoice.play(c,c.destination,freqNote(n,s),time,s.tone);
+  function hush(min = 0) {
+    if (live) live.stop(Math.max(ctx.currentTime, began + min));
+    live = null;
   }
-  function hush(min=0){
-    if (live) live.stop(Math.max(ctx.currentTime,began+min));
-    live=null;
+  function hear(n, part, hold = false) {
+    const c = wake();
+    hush();
+    if (n.p == null) return;
+    began = c.currentTime;
+    live = HumVoice.play(c, c.destination, freqNote(n, part), began, part.tone);
+    if (!hold) live.stop(began + .42);
   }
-  function hear(n,s,hold=false){
-    const c=wake();hush();
-    began=c.currentTime;live=emit(c,began,n,s);
-    if(!hold) live.stop(c.currentTime+.42);
-  }
-  // WebAudio schedules notes on its own clock. Only the playhead uses animation frames.
-  function run(s,loop,show,done){
-    const c=wake();hush();
-    let playing=true, next=c.currentTime+.03, end=Infinity, index=0, id, raf, latest=-1;
-    const queue=[];
-    function schedule(){
-      if(!playing)return;
-      const now=c.currentTime;
-      if(next<now-.3)next=now+.01;
-      while(next<now+.18 && next<end){
-        const n=s.notes[index], span=seconds(s,n.span), len=seconds(s,n.len);
-        const v=emit(c,next,n,s);
-        v.stop(next+len);
-        queue.push({at:next,id:index,span,v});
-        next+=span;
-        if(++index===s.notes.length){
-          if(!loop())end=next;
-          index=0;
+
+  // Freeze event positions in beats. Rests advance the clock even on silent tracks.
+  function score(song) {
+    const tracks = [];
+    let end = 0;
+    for (const part of song.parts) {
+      if (!part.notes.length) continue;
+      const events = [], volume = level(part);
+      let at = part.offset || 0;
+      for (const n of part.notes) {
+        const len = Math.min(n.len, n.span);
+        if (volume && n.p != null && len > 0) {
+          events.push({at, off: at + len, pitch: freqNote(n, part)});
         }
+        at += n.span;
       }
-      if(now>=end){stop();done();return}
-      while(queue.length && queue[0].at+queue[0].span+.3<now)queue.shift();
+      end = Math.max(end, at);
+      if (events.length) tracks.push({tone: part.tone, volume, events});
     }
-    function follow(){
-      if(!playing)return;
-      const now=c.currentTime;
-      let p=null;
-      for(const e of queue)if(e.at<=now)p=e;
-      if(p){show(p.id,Math.min(1,(now-p.at)/p.span),latest!==p.at);latest=p.at}
-      raf=requestAnimationFrame(follow);
+    return {tracks, end, unit: 60 / song.bpm};
+  }
+  function outputs(c, tracks) {
+    const headroom = Math.max(1, Math.sqrt(tracks.length));
+    return tracks.map(track => {
+      const bus = c.createGain();
+      bus.gain.value = track.volume / headroom;
+      bus.connect(c.destination);
+      return bus;
+    });
+  }
+  // Within one part both onset and note-off times are monotonic.
+  function firstAfter(events, beat) {
+    let lo = 0, hi = events.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (events[mid].off <= beat) lo = mid + 1;
+      else hi = mid;
     }
-    function stop(){
-      playing=false;clearInterval(id);cancelAnimationFrame(raf);
-      for(const item of queue)item.v.stop(c.currentTime);
-      queue.length=0;
+    return lo;
+  }
+
+  function run(song, {from = 0, rate = 1, loop = () => false, show = () => {}, done = () => {}} = {}) {
+    const c = wake(), {tracks, end, unit} = score(song);
+    hush();
+    const buses = outputs(c, tracks);
+    const speed = Number.isFinite(rate) && rate > 0 ? rate : 1;
+    const seconds = unit / speed, length = end * unit;
+    const initial = Math.max(0, Math.min(length, from));
+    const notBefore = c.currentTime + .025, origin = notBefore - initial / speed;
+    const period = end * seconds;
+    let cycle = 0, running = true, timer, frame;
+    const voices = new Set();
+    const cursors = tracks.map(() => 0);
+    let queuedCycle = -1;
+
+    function stop() {
+      if (!running) return;
+      running = false;
+      clearInterval(timer);
+      cancelAnimationFrame(frame);
+      for (const item of voices) item.voice.stop(c.currentTime);
+      voices.clear();
+      // Release tails ring out before disconnecting the part buses.
+      setTimeout(() => buses.forEach(bus => bus.disconnect()), 600);
     }
-    schedule();id=setInterval(schedule,35);raf=requestAnimationFrame(follow);
+    function schedule() {
+      if (!running) return;
+      const now = Math.max(c.currentTime, notBefore), repeat = loop();
+      if (!period || (!repeat && now >= origin + (cycle + 1) * period)) {
+        stop();
+        show(length);
+        done();
+        return;
+      }
+      if (repeat) cycle = Math.max(cycle, Math.floor((now - origin) / period));
+      for (const item of voices) {
+        if (!repeat && item.cycle > cycle) {
+          item.voice.stop(now);
+          voices.delete(item);
+        } else if (item.off + .55 < now) voices.delete(item);
+      }
+      // A loop can be switched off while notes for the next pass are already queued.
+      if (!repeat && queuedCycle > cycle) {
+        queuedCycle = cycle;
+        tracks.forEach(({events}, i) => { cursors[i] = events.length; });
+      }
+      const last = repeat ? Math.max(cycle, Math.floor((now + .16 - origin) / period)) : cycle;
+      for (let pass = Math.max(cycle, queuedCycle); pass <= last; pass++) {
+        const start = origin + pass * period;
+        const beat = (now - start) / seconds;
+        tracks.forEach(({events, tone}, i) => {
+          let j = cursors[i];
+          if (pass !== queuedCycle || (j < events.length && events[j].off <= beat)) {
+            j = firstAfter(events, beat);
+          }
+          while (j < events.length && start + events[j].at * seconds < now + .16) {
+            const e = events[j++];
+            const onset = Math.max(now, start + e.at * seconds);
+            const off = start + e.off * seconds;
+            if (off - onset < .00001) continue;
+            const voice = HumVoice.play(c, buses[i], e.pitch, onset, tone);
+            voice.stop(off);
+            voices.add({voice, off, cycle: pass});
+          }
+          cursors[i] = j;
+        });
+        queuedCycle = pass;
+      }
+    }
+    function follow() {
+      if (!running) return;
+      const elapsed = Math.max(c.currentTime, notBefore) - origin;
+      show(Math.min(length, Math.max(0, (loop() && period ? elapsed % period : elapsed - cycle * period) * speed)));
+      if (running) frame = requestAnimationFrame(follow);
+    }
+    // Even a zero-length run completes asynchronously, after the caller has its stop handle.
+    timer = setInterval(schedule, 30);
+    frame = requestAnimationFrame(follow);
+    if (period && (initial < length || loop())) schedule();
     return stop;
   }
-  function midi(s){
-    const track=[];
-    const big=(v,l)=>Array.from({length:l},(_,i)=>(v>>>(8*(l-i-1)))&255);
-    function delta(val){
-      let b=[val&127];
-      while((val=Math.floor(val/128))>0)b.unshift(128|(val&127));
-      return b;
+
+  // Standard MIDI File type 1, conductor track and one track per audible instrument.
+  function midi(song) {
+    const {tracks, end} = score(song);
+    const ppq = 480, tick = beats => Math.round(beats * ppq);
+    const big = (v, n) => Array.from({length:n}, (_, i) => (v >>> (8 * (n - i - 1))) & 255);
+    function delta(value) {
+      const bytes = [value & 127];
+      while ((value = Math.floor(value / 128)) > 0) bytes.unshift(128 | (value & 127));
+      return bytes;
     }
-    track.push(0,255,81,3,...big(Math.round(60000000/s.bpm),3),0,192,({keys:4,bass:33,air:73})[s.tone]);
-    let gap=0;
-    for(const n of s.notes){
-      const ticks=Math.max(1,Math.round(n.span*480)), gate=Math.min(ticks,Math.max(1,Math.round(n.len*480)));
-      const pitch=freqNote(n,s);
-      track.push(...delta(gap),144,pitch,92,...delta(gate),128,pitch,0);
-      gap=ticks-gate;
+    const chunks = ['MThd', new Uint8Array([0,0,0,6,0,1,...big(tracks.length + 1,2),...big(ppq,2)])];
+    function chunk(events, last) {
+      events.push(...delta(Math.max(0, tick(end) - last)), 255,47,0);
+      chunks.push('MTrk', new Uint8Array(big(events.length,4)), new Uint8Array(events));
     }
-    track.push(...delta(gap),255,47,0);
-    return new Blob([new Uint8Array([77,84,104,100,0,0,0,6,0,0,0,1,1,224,77,84,114,107,...big(track.length,4),...track])],{type:'audio/midi'});
+    chunk([0,255,81,3,...big(Math.round(60000000 / song.bpm),3)], 0);
+    const programs = {keys:4, bass:33, air:73, pluck:24, strings:48};
+    tracks.forEach(({tone, events, volume}, i) => {
+      const ch = i % 15 + (i % 15 >= 9 ? 1 : 0); // reserve channel 10 for GM percussion
+      const bytes = [0,255,33,1,Math.floor(i / 15), 0,192|ch,programs[tone] ?? 0,
+        0,176|ch,7,Math.max(1, Math.round(127 * volume))];
+      let last = 0;
+      for (const e of events) {
+        const on = Math.max(last, tick(e.at)), off = Math.max(on + 1, tick(e.off));
+        const key = Math.max(0, Math.min(127, Math.round(e.pitch)));
+        bytes.push(...delta(on - last),144|ch,key,92,...delta(off - on),128|ch,key,0);
+        last = off;
+      }
+      chunk(bytes, last);
+    });
+    return new Blob(chunks, {type:'audio/midi'});
   }
-  async function wav(s){
-    const offline = window.OfflineAudioContext||window.webkitOfflineAudioContext;
-    const rate=duration(s)>120?24000:44100,c=new offline(1,Math.ceil((duration(s)+.18)*rate),rate);
-    let sec=0;
-    for(const n of s.notes){
-      const v=emit(c,sec,n,s);
-      v.stop(sec+seconds(s,n.len));sec+=seconds(s,n.span);
+
+  async function wav(song) {
+    const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const {tracks, end, unit} = score(song);
+    const rate = 44100, tail = .5;
+    const frames = Math.ceil((end * unit + (tracks.length ? tail : 0)) * rate);
+    if (frames * 2 + 36 > 0xffffffff) throw new RangeError('WAV 超过 4 GB');
+    const header = new ArrayBuffer(44), view = new DataView(header);
+    const str = (at, s) => [...s].forEach((ch, i) => view.setUint8(at + i, ch.charCodeAt(0)));
+    const u32 = (at, v) => view.setUint32(at,v,true), u16 = (at, v) => view.setUint16(at,v,true);
+    str(0,'RIFF'); u32(4,36 + frames * 2); str(8,'WAVEfmt '); u32(16,16);
+    u16(20,1); u16(22,1); u32(24,rate); u32(28,rate * 2);
+    u16(32,2); u16(34,16); str(36,'data'); u32(40,frames * 2);
+    const chunks = [header];
+    // Start each chunk at the actual attack of the earliest overlapping note.
+    // Sample-aligned pre-roll preserves oscillator phase, decay and release tails.
+    for (let pos = 0; pos < frames; pos += 24 * rate) {
+      const until = Math.min(frames, pos + 24 * rate);
+      let first = pos;
+      const starts = tracks.map(({events}) => {
+        const j = firstAfter(events, (pos / rate - tail) / unit);
+        if (events[j]) first = Math.min(first, Math.floor(events[j].at * unit * rate));
+        return j;
+      });
+      const c = new Offline(1, until - first, rate), buses = outputs(c, tracks);
+      tracks.forEach(({tone, events}, i) => {
+        for (let j = starts[i]; j < events.length && events[j].at * unit < until / rate; j++) {
+          const e = events[j];
+          const v = HumVoice.play(c, buses[i], e.pitch, e.at * unit - first / rate, tone);
+          v.stop(e.off * unit - first / rate);
+        }
+      });
+      const pcm = (await c.startRendering()).getChannelData(0);
+      const out = new DataView(new ArrayBuffer((until - pos) * 2));
+      for (let i = pos; i < until; i++) {
+        const v = Math.max(-1, Math.min(1, pcm[i - first] * 1.5));
+        out.setInt16((i - pos) * 2, Math.round(v * 32767), true);
+      }
+      chunks.push(new Blob([out.buffer]));
     }
-    const data=(await c.startRendering()).getChannelData(0);
-    const buf=new ArrayBuffer(44+data.length*2), dv=new DataView(buf);
-    const str=(at,txt)=>[...txt].forEach((ch,i)=>dv.setUint8(at+i,ch.charCodeAt(0)));
-    const u32=(at,val)=>dv.setUint32(at,val,true),u16=(at,val)=>dv.setUint16(at,val,true);
-    str(0,'RIFF');u32(4,buf.byteLength-8);str(8,'WAVEfmt ');u32(16,16);u16(20,1);u16(22,1);
-    u32(24,rate);u32(28,rate*2);u16(32,2);u16(34,16);str(36,'data');u32(40,data.length*2);
-    for(let i=0;i<data.length;i++)dv.setInt16(44+i*2,Math.round(Math.min(1,Math.max(-1,data[i]*2.1))*32767),true);
-    return new Blob([buf],{type:'audio/wav'});
+    return new Blob(chunks, {type:'audio/wav'});
   }
-  return {wake,hush,hear,run,midi,wav,duration,freqNote};
+  return {wake, hush, hear, run, midi, wav, duration, freqNote};
 })();
