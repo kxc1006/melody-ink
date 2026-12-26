@@ -646,9 +646,17 @@ dialog:has(#timingMode),dialog:has(#takeName){width:min(94%,510px)}
 #box #timingChecks input{height:17px;width:17px;margin:0}
 #box .timingSetup p,#box #takeNote,#takeList{font-size:.86rem;line-height:1.55;color:var(--muted)}
 #box #noteIndex{width:70px;min-width:0;text-align:center;min-height:38px;border:1px solid var(--hair);background:var(--slip);font:1rem var(--mono)}
-#timingFigure{position:relative;margin-top:4px}
+#timingFigure{position:relative;margin-top:4px;user-select:none;-webkit-user-select:none}
+#timingFigure.pannable{touch-action:pan-y pinch-zoom;cursor:grab}
+#timingFigure.pannable:active{cursor:grabbing}
+#box:has(#handSetup:not([hidden])) #timingMap rect{cursor:pointer}
 #timingMap{display:block;width:100%;font:14px var(--mono);fill:#655f54}
-#listenLine{position:absolute;top:18%;bottom:4%;width:2px;background:var(--accent)}
+#listenLine{position:absolute;top:18%;bottom:4%;width:2px;background:var(--accent);pointer-events:none}
+#timingNav{display:flex;align-items:center;gap:8px;margin:-7px 0 -3px;min-width:0}
+#box #timingNav button{flex:none;width:36px;min-height:36px;color:var(--accent)}
+#timingNav svg,#earlierNote svg,#laterNote svg{width:20px;height:20px}
+#box #timingSeek{width:0;min-width:36px;flex:1;cursor:pointer;touch-action:none;margin:0;height:36px}
+#timingRange{white-space:nowrap;font:.86rem var(--mono);color:var(--muted);text-align:right;min-width:12ch}
 #timingStats{font-size:.9rem;color:var(--ink)}
 .qButtons{gap:8px}
 .qButtons button{flex:1}
@@ -685,6 +693,9 @@ dialog:has(#timingMode),dialog:has(#takeName){width:min(94%,510px)}
 }
 @media(max-width:355px){
  #beatPulse>span{display:none}
+ #timingNav{gap:3px;margin-inline:-6px}
+ #box #timingNav button{width:32px}
+ #timingRange{font-size:.78rem}
  #timingBar{gap:13px}
  #box #timingGrid .option{font-size:.79rem}
  #box .qLine .plain{padding:0 6px}

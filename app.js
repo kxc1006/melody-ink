@@ -1896,7 +1896,7 @@ function timingDialog(){
   let scope=region?'selection':track.notes.length?'track':'all';
   let idx=clamp(selected,0,src.notes.length-1), manual=false;
   let gridStep,amount,autoResult,manualDraft=copy(song),manualBase,manualDelta=0;
-  let shown,windowStart,windowEnd,listenBeat;
+  let shown,draftStarts,windowStart,windowEnd,listenBeat,limit,refocus=true;
   const gridOptions=[['整拍',1],['半拍',.5],['三连音',1/3],['1/4 拍',.25]];
   const starts=allStarts[partIndex];
   const original=song, hint=pulseHint();
@@ -1920,22 +1920,29 @@ function timingDialog(){
       '<p>拖动滑杆，或每次移动 10 毫秒。相邻音的起点不动，可连续调整多个音。</p>'+
     '</div>'+
     '<div id="timingFigure"><svg id="timingMap" viewBox="0 0 410 84" aria-label="对齐前后起音对比"></svg><i id="listenLine" hidden></i></div>'+
+    '<div id="timingNav" hidden>'+
+      '<button id="timingPrev" aria-label="查看前一段">'+icon('prior')+'</button>'+
+      '<input id="timingSeek" type="range" min="0" step="1" aria-label="移动节拍预览" aria-controls="timingMap">'+
+      '<span id="timingRange"></span>'+
+      '<button id="timingNext" aria-label="查看后一段">'+icon('next')+'</button>'+
+    '</div>'+
     '<div id="timingStats" role="status"></div>'+
     '<div class="qLine" id="timingChecks"><label><input type="checkbox" id="previewClick" checked>试听带节拍器</label><label id="tailLabel"><input id="snapTail" type="checkbox">对齐音尾</label><button id="handClear" hidden>重置微调</button></div>'+
     '<div class="qButtons"><button class="plain" id="beforeTime">'+icon('play')+'听原版</button><button class="plain" id="afterTime">'+icon('play')+'听调整后</button></div>'+
     '<button class="primary" id="applyTiming">应用调整</button>',endSnippet);
   if(offerBpm)bind('checkPulse',()=>{close();tempoDialog(true)});
   const steps=$('timingGrid'),slider=$('nudge');
-  function diagram(){
-    // The two lanes use one absolute time axis, so rests and offsets stay visible.
-    let first=manual?idx:scope==='selection'?region[0]:0;
-    let last=manual?idx:scope==='selection'?region[1]:src.notes.length-1;
-    const end=beatOnsets(shown.parts[partIndex]);
+  const seek=$('timingSeek'),figure=$('timingFigure');
+  const width=()=>manual?4:8;
+  function focusBeat(){
+    const first=manual?idx:scope==='selection'?region[0]:0;
+    const last=manual?idx:scope==='selection'?region[1]:src.notes.length-1;
+    const end=draftStarts[partIndex];
     let focus=first;
     if(!manual&&scope==='all'){
       let earliest=Infinity;
       for(const [p,part] of shown.parts.entries()){
-        const onsets=beatOnsets(part);
+        const onsets=draftStarts[p];
         for(let i=0;i<part.notes.length;i++){
           if(Math.abs(allStarts[p][i]-onsets[i])>1e-7||
              Math.abs(song.parts[p].notes[i].len-part.notes[i].len)>1e-7){
@@ -1950,9 +1957,18 @@ function timingDialog(){
       }
     }
     const middle=!manual&&scope==='all'?focus:Math.min(starts[focus],end[focus]);
-    windowStart=Math.max(0,Math.floor(middle)-1);
-    windowEnd=windowStart+(manual?4:8);
-    listenBeat=windowStart;
+    return Math.floor(middle)-1;
+  }
+  function diagram(start){
+    // Both lanes share a viewport. Following playback must not change the A/B cue.
+    windowStart=clamp(Math.round(start),0,limit);
+    windowEnd=windowStart+width();
+    seek.value=windowStart;
+    $('timingPrev').disabled=windowStart===0;
+    $('timingNext').disabled=windowStart===limit;
+    const rangeText=(windowStart+1)+'–'+windowEnd+' / '+(limit+width())+' 拍';
+    $('timingRange').textContent=rangeText;
+    seek.setAttribute('aria-valuetext',rangeText);
     const x=t=>48+(t-windowStart)*354/(windowEnd-windowStart);
     const div=manual?4:Math.round(1/gridStep);
     let html='<text x="0" y="38">原版</text><text x="0" y="68" fill="#b23f25">调整</text>';
@@ -1962,19 +1978,27 @@ function timingDialog(){
       html+='<path d="M'+pos+' 18V80" stroke="'+(j%div?'#e5dfd4':beat%4?'#c5bcaf':'#928372')+'"/>';
     }
     for(const [line,s] of [original,shown].entries()){
-      const parts=scope==='all'&&!manual?s.parts:[s.parts[partIndex]];
+      const all=scope==='all'&&!manual;
+      const parts=all?s.parts:[s.parts[partIndex]];
       const height=Math.min(9,22/parts.length);
       for(const [p,part] of parts.entries()){
-        let t=part.offset||0;
-        for(let i=0;i<part.notes.length&&t<windowEnd;i++){
+        const at=(line?draftStarts:allStarts)[all?p:partIndex];
+        // Include the last onset before the left edge for held notes.
+        let lo=0,hi=part.notes.length;
+        while(hi-lo>1){
+          const mid=(lo+hi)>>1;
+          if(at[mid]>windowStart)hi=mid;else lo=mid;
+        }
+        for(let i=lo;i<part.notes.length&&at[i]<windowEnd;i++){
+          const t=at[i];
           const n=part.notes[i],right=Math.min(windowEnd,t+n.len);
-          if(right>windowStart){
-            const left=x(Math.max(t,windowStart)), hi=manual?i===idx:i>=first&&i<=last||scope==='all';
+          if(n.p!==null&&right>windowStart){
+            const left=x(Math.max(t,windowStart));
+            const highlight=manual?i===idx:scope!=='selection'||(i>=region[0]&&i<=region[1]);
             const color=line?(parts.length>1?paint(p):'#b23f25'):'#6f685e';
             const y=34+line*30+(p-parts.length*.5)*height;
-            html+='<rect x="'+left+'" y="'+y+'" width="'+Math.max(1.2,x(right)-left-1)+'" height="'+height*.88+'" fill="'+color+'" opacity="'+(hi?1:.32)+'"/>';
+            html+='<rect data-note="'+i+'" x="'+left+'" y="'+y+'" width="'+Math.max(1.2,x(right)-left-1)+'" height="'+height*.88+'" fill="'+color+'" opacity="'+(highlight?1:.32)+'"/>';
           }
-          t+=n.span;
         }
       }
     }
@@ -1985,7 +2009,8 @@ function timingDialog(){
     let summary,changed;
     if(manual){
       shown=manualDraft;
-      const at=beatOnsets(shown.parts[partIndex]);
+      draftStarts=allStarts.slice();
+      const at=draftStarts[partIndex]=beatOnsets(shown.parts[partIndex]);
       changed=src.notes.reduce((n,note,i)=>n+(Math.abs(at[i]-starts[i])>1e-8||Math.abs(note.len-shown.parts[partIndex].notes[i].len)>1e-8?1:0),0);
       const delta=Math.round((at[idx]-starts[idx])*ms);
       $('handOffset').textContent=delta===0?'原位':(delta<0?'提前 ':'推迟 ')+Math.abs(delta)+' ms';
@@ -1994,6 +2019,7 @@ function timingDialog(){
       const protect=autoResult.protectPulse&&gridStep===1;
       const q=Quantize.apply(original,{scope,range:region,step:gridStep,strength:amount,length:$('snapTail').checked,protectPulse:protect});
       changed=q.changed;shown=q.song;
+      draftStarts=shown.parts.map(beatOnsets);
       $('amount').value=Math.round(100*amount);
       $('percent').textContent=$('amount').value+'%';
       for(const [i,btn] of Array.from(steps.children).entries())btn.setAttribute('aria-pressed',gridOptions[i][1]===gridStep);
@@ -2005,7 +2031,25 @@ function timingDialog(){
     $('beforeTime').disabled=$('afterTime').disabled=!canHear(original);
     if(!canHear(original))$('timingStats').textContent+=' · 全部静音';
     $('applyTiming').disabled=!changed;
-    diagram();
+    // A nudge may extend or shorten the take. Include both tails, empty tracks excluded.
+    let beats=0;
+    for(const lane of [allStarts,draftStarts]){
+      for(const at of lane)if(at.length>1)beats=Math.max(beats,at.at(-1));
+    }
+    limit=Math.max(0,Math.ceil(beats-1e-9)-width());
+    seek.max=limit;
+    $('timingNav').hidden=!limit;
+    figure.classList.toggle('pannable',limit>0);
+    let start=refocus?focusBeat():windowStart;
+    if(manual){
+      // Keep the edited onset visible if it crosses a viewport edge.
+      const onset=draftStarts[partIndex][idx];
+      const visibleEnd=Math.ceil(onset+Math.min(1,shown.parts[partIndex].notes[idx].len)-1e-9);
+      start=clamp(start,visibleEnd-width(),Math.floor(onset));
+    }
+    diagram(start);
+    listenBeat=windowStart;
+    refocus=false;
   }
   function recommend(){
     autoResult=Quantize.recommendPulse(original,{scope,range:region})||Quantize.recommend(original,{scope,range:region});
@@ -2013,6 +2057,7 @@ function timingDialog(){
     update();
   }
   function pickNote(n){
+    refocus=true;
     idx=clamp(Math.round(n)||0,0,src.notes.length-1);
     $('noteIndex').value=idx+1;
     $('earlierNote').disabled=idx===0;$('laterNote').disabled=idx===src.notes.length-1;
@@ -2030,12 +2075,13 @@ function timingDialog(){
     update();
   }
   choose('timingMode',choice=>{
+    refocus=true;
     manual=choice==='hand';
     $('autoSetup').hidden=$('tailLabel').hidden=manual;
     $('handSetup').hidden=$('handClear').hidden=!manual;
     if(manual)pickNote(idx);else update();
   });
-  if($('timingScope'))choose('timingScope',next=>{scope=next;recommend()});
+  if($('timingScope'))choose('timingScope',next=>{scope=next;refocus=next==='selection';recommend()});
   choose('timingGrid',val=>{gridStep=gridOptions[+val.slice(1)][1];update()});
   $('amount').oninput=e=>{amount=+e.target.value/100;update()};
   $('snapTail').onchange=update;
@@ -2046,13 +2092,68 @@ function timingDialog(){
   bind('preNudge',()=>nudge(manualDelta-10));bind('postNudge',()=>nudge(manualDelta+10));
   bind('handClear',()=>{manualDraft=copy(original);pickNote(idx)});
   function hear(button,score){
-    // Start both passes at the same beat, just ahead of the region being edited.
+    if(!button.classList.contains('listening')&&listenBeat!==windowStart)diagram(listenBeat);
     listenDraft(button,score,listenBeat*unit,()=>$('previewClick').checked,t=>{
-      const beat=t/unit,marker=$('listenLine');
-      marker.hidden=t===null||beat<windowStart||beat>windowEnd;
+      const marker=$('listenLine');
+      marker.hidden=t===null;
+      if(t===null)return;
+      const beat=t/unit;
+      if(beat>=windowEnd&&windowStart<limit)diagram(Math.floor(beat)-1);
       marker.style.left=(48+354*(beat-windowStart)/(windowEnd-windowStart))/4.1+'%';
     });
   }
+  // Manual navigation sets the common audition start. Resume a running take
+  // only once on release, even if a long drag crosses hundreds of beats.
+  let resumeButton=null,pan=null;
+  function browse(start){
+    if(!resumeButton){
+      resumeButton=['beforeTime','afterTime'].map($).find(b=>b.classList.contains('listening'));
+      endSnippet();
+    }
+    diagram(start);
+    listenBeat=windowStart;
+  }
+  function resumeTake(){
+    const button=resumeButton;
+    resumeButton=null;
+    if(button)hear(button,button===$('beforeTime')?original:shown);
+  }
+  seek.oninput=()=>browse(+seek.value);
+  seek.onchange=seek.onpointercancel=seek.onpointerup=resumeTake;
+  bind('timingPrev',()=>{browse(windowStart-width());resumeTake()});
+  bind('timingNext',()=>{browse(windowEnd);resumeTake()});
+  figure.onpointerdown=e=>{
+    if(e.button!==0||!e.isPrimary||(!limit&&!manual))return;
+    pan={id:e.pointerId,x:e.clientX,start:windowStart,note:e.target.dataset.note};
+    figure.setPointerCapture(e.pointerId);
+  };
+  figure.onpointermove=e=>{
+    if(pan?.id!==e.pointerId||!limit)return;
+    const dx=pan.x-e.clientX;
+    if(Math.abs(dx)>5)pan.note=undefined;
+    const pos=clamp(pan.start+Math.round(dx*width()*410/(figure.clientWidth*354)),0,limit);
+    if(pos!==windowStart)browse(pos);
+  };
+  figure.onlostpointercapture=e=>{
+    if(pan?.id!==e.pointerId)return;
+    const note=pan.note;
+    pan=null;
+    if(manual&&note!==undefined)pickNote(+note);
+    resumeTake();
+  };
+  figure.onpointercancel=()=>{pan=null;resumeTake()};
+  let wheelPixels=0;
+  figure.onwheel=e=>{
+    if(!limit||pan||e.ctrlKey||e.metaKey||!$('listenLine').hidden)return;
+    const dx=e.shiftKey&&!e.deltaX?e.deltaY:e.deltaX;
+    if(!dx||(!e.shiftKey&&Math.abs(dx)<Math.abs(e.deltaY)))return;
+    e.preventDefault();
+    if(wheelPixels*dx<0)wheelPixels=0;
+    wheelPixels+=dx*(e.deltaMode===1?16:e.deltaMode===2?figure.clientWidth:1);
+    const step=figure.clientWidth*354/(410*width());
+    const beats=Math.trunc(wheelPixels/step);
+    if(beats){wheelPixels-=beats*step;browse(windowStart+beats)}
+  };
   bind('beforeTime',()=>hear($('beforeTime'),original));
   bind('afterTime',()=>hear($('afterTime'),shown));
   bind('applyTiming',()=>{
