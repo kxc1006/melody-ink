@@ -1,95 +1,201 @@
-# 音迹 · Melody Ink
+# Melody Ink
 
-用手指或鼠标写旋律，分声部排练，直接看谱。界面为简体中文，支持离线运行，无需账号、麦克风或云端模型。
+[Open the editor](https://kxc1006.github.io/melody-ink/) · [Download v3.3.1](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.3.1.zip) · [Releases](https://github.com/kxc1006/melody-ink/releases) · [简体中文](#简体中文)
 
-Melody Ink is a local, browser-based composition tool. Sketch pitches, tap rhythms, mix sampled instruments and follow a live score. No build or microphone required.
+Melody Ink is a browser-based sketchbook for melodies. Hum a phrase to yourself, slide up or down until you hear each note, then tap the rhythm. Add a bass line, rehearse with a metronome and follow the score as it plays.
 
-## 开始使用
+The editor runs locally and needs no account, microphone or build step. The interface is in Simplified Chinese. The English instructions below include the button labels you’ll see on screen.
 
-[在线打开音迹](https://kxc1006.github.io/melody-ink/)，无需安装。也可以在现代浏览器中打开下载后的 index.html，或在项目根目录启动静态服务器。
+## Write your first phrase
+
+1. **Choose pitches** in **01 找音高**. Drag vertically in the **＋** column or the empty space after the last note. Release to add a note. Drag anywhere in an occupied column to change that note. Swipe sideways or use the mouse wheel to scroll.
+2. **Tap the rhythm** in **02 敲节奏**. Press once per note. Hold to sustain it and leave a gap before the next press for a rest. The space bar also works.
+3. **Listen back** with **播放**. Drag the progress bar or the song overview to jump to a passage. The **0.5×–2×** control changes audition speed only.
+4. **Add a part** with **＋** in the instrument panel. Choose from 14 sampled sounds. Tap a name to switch parts, use the slider for volume, or tap the speaker to mute. **···** changes the instrument or its entry time. **全部声部** overlays the parts in different colors.
+5. **Reuse a phrase** by holding Shift and clicking a second note, or by entering the first and last note numbers. Use Ctrl or ⌘ with A, C and V to select all, copy and paste. You can paste into another part.
+
+## Tempo and timing
+
+After tapping a phrase, open **BPM**. With at least four note attacks in the active part, Melody Ink looks for a steady pulse. Use **采用推荐** to try the estimate or **手动打拍** to tap your own. A free rhythm may have no clear estimate. Listen with **带节拍器试听** and confirm with **完成**.
+
+| What you want to do | Control | What changes |
+| --- | --- | --- |
+| Fit the click to your playing | **保持原速** | Moves the beat grid and changes the metronome and notation. All parts keep their original timing in seconds. |
+| Speed up or slow down the song | **整曲变速** | Keeps the beat positions and changes the duration of every part. |
+| Tighten the playing | **对齐节拍** | Moves notes only after you choose **应用调整**. |
+
+For an existing song, **保持原速** is the default. The tempo range is 40–220 BPM. Both modes let you preview at normal speed before saving. The metronome accents beat one of each four-beat bar. The four visual beats remain available with the click off. Toggle them under **显示 → 节拍小圆点**.
+
+- **Smart alignment (智能对齐)** applies to a selection, the current part or all parts, including muted ones. Choose whole beats, half beats, triplets or quarter beats and set the strength from 0% to 100%. With a clear pulse, the suggested alignment can preserve uneven subdivisions. Dense passages may use finer steps. **对齐音尾** also snaps note ends. Otherwise the editor preserves note lengths where possible and shortens a note if the next attack would overlap.
+- **Manual adjustment (手动微调)** lets you tap a note in the diagram or enter its number. Move the slider or use **提前** and **推迟** in 10 ms steps. Neighboring attacks stay in place. Each mode previews its own edits. Apply one before opening the other to combine them.
+- **Long phrases** show eight beats at a time in smart mode and four in manual mode. Drag either row, use the slider or page through the phrase. The preview scrolls automatically during playback. **听原版** and **听调整后** share the same starting point. Scrolling changes the audition position and leaves your edit selection intact.
+
+## Try variations
+
+Open **灵感** to request suggestions. All three tools run locally.
+
+- **修改与续写** suggests edits and continuations. Compare the original phrase with an example, then copy or accept it.
+- **随机漫游** keeps playing new phrases until paused. Choose **采纳**, select the notes to keep, then copy them or choose **加到末尾** before closing.
+- **全曲改写** can keep the rhythm and vary pitches, add syncopation across parts, or try different harmonies. All nonempty parts start selected. Uncheck a part to keep its original line. Compare from the same playhead position, request another take with **换一版**, or copy one part. Accepting the selected parts preserves instruments, entry times, volume and mute settings. One undo restores the previous arrangement. Closing without accepting leaves it untouched.
+
+## Read and export
+
+Open **03 看谱** to follow the current part. Tap the score to seek. Pages turn during playback. Use **显示** to choose which markings to show.
+
+- Guitar and bass tablature shows string, fret and rhythm. Standard tuning is assumed for six-string guitar (22 frets), four-string bass and five-string bass with a low B (20 frets). The top line is the thinnest string. Zero means an open string. Adjust the display octave if needed.
+- Piano notation splits a single melodic part between the treble and bass staves. The score uses 4/4 and approximates durations to sixteenth notes, with finer divisions for dense passages. Playback preserves the actual timing.
+- Chords are estimated per bar from audible parts. Choose a major or minor key to see Roman numerals. These suggestions do not add accompaniment.
+
+Use the download icon below the score to save a standalone HTML score for printing. **导出** saves multitrack MIDI or a WAV mix without the metronome. MIDI timing is rounded to ticks.
+
+## Save your work
+
+Songs and their versions are stored in this browser’s `localStorage` for the current site. They do not sync across sites, devices or browser profiles. Sharing the editor link does not share your music.
+
+**版本** lets you name, audition, compare and restore snapshots. Each song keeps up to 12 automatic versions plus named versions, subject to storage limits. History starts with v3.2.0. Switching saves the current draft first and restores the notes, tempo, instruments and mix while keeping the song title. Deleting a song also deletes its versions.
+
+**Before clearing browser data**, export MIDI and WAV. These files preserve notes or audio. The editor cannot import them to restore an editable project.
+
+## Run locally and test
+
+Download and extract the **entire** source archive. Open `index.html` with the other files in place, or run this command from the project root and open [the local editor](http://127.0.0.1:8000/).
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-打开 [本地编辑器](http://127.0.0.1:8000/)。作品自动保存到当前浏览器的 localStorage。同一站点可载入此前的多声部作品。不同地址、浏览器或设备之间不会同步。清理浏览器数据前请导出 MIDI 和 WAV。当前版本不支持导入还原工程。
-
-## 写歌与排练
-
-1. 点「找音高」，在空白处上下滑动试听，松开加音。已有音符所在的列用来改音。横向滑动或滚动鼠标滚轮可浏览长旋律。
-2. 点「敲节奏」，为每个音按一下，按住的时间决定音长。点速度旁的节拍器打拍，第一拍重音。播放会同步节拍，导出不含节拍声。
-3. 在乐器栏点「＋」添加声部。按乐器名切换，滑杆调音量，喇叭静音。图层按钮可叠加所有声部。点击「···」可换音色或调整进入时间。
-4. 按住 Shift 点另一音选择范围，也可输入音符起止编号。Ctrl 或 ⌘ 加 A、C、V 用于全选、复制和粘贴。旋律可跨声部复制。
-5. 点「灵感」才会在本机进行规则分析，试听改写和续写，按需采纳。随机漫游会持续生成新乐句。点「采纳」后选择要保留的范围，试听、复制或加入作品。关闭前请保留需要的部分。
-6. 拖动进度条或全曲总览定位，0.5× 至 2× 控制试听速度。点 BPM 可单独改节拍器，或给所有声部一起变速。播放途中可以切到「看谱」。
-7. 选择吉他、四弦或五弦贝斯或钢琴，点谱面定位，自动翻页。保存的 HTML 乐谱内嵌矢量图，可离线查看和打印。点顶部眼睛图标调整显示内容。
-
-## 3.3.1 长乐句预览
-
-「对齐节拍」中的两行预览可以一起左右拖动，也可以用下方滑杆或两侧翻页键查看整段。智能对齐每屏显示 8 拍，手动微调每屏显示 4 拍。短乐句能放下时自动隐藏导航。
-
-- 试听会自动翻页。「听原版」和「听调整后」从同一位置开始，拖动预览可以重新选定试听起点。
-- 在「手动微调」中可以直接点图上的音符。翻页只改变查看和试听位置，调整范围仍由选段或声部决定。
-
-## 3.3 推荐速度与保持原速
-
-先在「敲节奏」里录下自己的节奏，再点 BPM。当前声部有至少 4 个起音时，音迹会根据敲击间隔估算速度。节奏太自由时，可以用「手动打拍」。同一段节奏可能有不同的数拍方式，推荐值供试听参考。
-
-- 「保持原速」为已有作品的默认选项。点「采用推荐」或手动选 40–220 BPM，再点「带节拍器试听」，满意后点「完成」。节拍器、拍线和谱面随新速度变化，所有声部的实际起音、音长与间隔保持不变。导出 MIDI 时拍数也会更新，时间有 MIDI 刻度的舍入误差。
-- 「整曲变速」保留原来的拍数，改变音乐的实际快慢。面板会显示调整前后的秒数。两种模式均可按实际速度带节拍器试听，试听不写入作品。
-- 如要移动音符，另外打开「对齐节拍」。当系统检测到清晰的主拍时，智能对齐会贴齐主拍并保留拍内的长短比例。可以对比原版和调整后的效果，确认后再应用。也可自己选择网格和力度。
-
-## 3.2 节拍与版本
-
-创作区上方的四个圆点按当前 BPM 依次亮起，第一拍加圈。关掉节拍器仍有视觉提示，播放时会跟随进度、倍速与循环。点「显示」可以隐藏圆点。
-
-- 在「找音高」或「敲节奏」里点「对齐节拍」。选好乐句时默认只处理该段，也可处理当前声部或全部声部（含静音轨）。先听原版与调整后，再点「应用调整」。关闭窗口会放弃试听稿。
-- 「智能对齐」在本机按起音和音符间隔，在整拍、半拍、三连音和四分之一拍之间推荐网格。力度可以从 0% 调到 100%，按需勾选「对齐音尾」。密集音会采用更细的间隔，避免相邻起音重叠。默认尽量保留原音长，必要时缩短到下一音之前。调整保留作品 BPM 与音高。
-- 「手动微调」可选一个音拖动起点，或用「提前」「推迟」每次移动 10 毫秒。不能越过前音尾或下一个起点。可以连续调整多个音。两个模式各自预览原稿的调整，只应用当前模式。需要叠加时，应用一种后再打开另一种。
-- 「版本」可以给整首作品命名存档、试听、查看与当前稿的差异、切换和删除。切换保留当前作品名称，连同音符恢复当时的 BPM、音色及混音。每首最多保留 12 份自动版本，相邻相同内容合并。命名版单独保存，受浏览器空间限制。切换前先保存当前稿，保存失败时取消切换。删除整首作品也会删除它的版本。历史记录从使用本版开始累积，和作品一样仅存于当前浏览器。
-- 公开链接只分享编辑器。作品与版本不会随页面发布、跨站点同步或写进代码仓库。
-
-## 3.1 全曲改写
-
-打开「灵感」并选择「全曲改写」，即可在本机生成一份试听稿。默认勾选全部有音符的声部。空轨保留为空。取消勾选某件乐器，可以听到它的原句与其他改写声部的合奏。静音轨也会改写，试听和采纳均保留静音、音量、音色与进入时间。
-
-- 「保留节奏」沿用起音与时值，重排音高。
-- 「加点切分」让声部共用一套节拍偏移，并调整发声长短。
-- 「改换和声」按全曲音高分布估计调性，尝试不同的逐小节和声与旋律走向。效果取决于原曲和可用音阶，并非每个小节都一定能呈现完整和弦。
-
-点「听原曲」和「听改写」在同一进度对比，拖动独立的试听进度条反复听。点「换一版」重新生成，也可单独复制某轨。点采纳会一次写入勾选的全部乐句，点撤销可整次恢复。直接关闭不改变原曲。
-
-## 读谱范围
-
-- 每次显示一个单旋律声部，钢琴按音区分到高、低音谱表。默认 4/4，起音和时值近似到十六分音符，密集音可能在谱面上展开。原始节奏保留在播放中。
-- 吉他采用标准六弦 22 品，贝斯采用标准四弦或低 B 五弦 20 品。按相邻音移动距离分配指法。自动适配时可能在谱面上整体移八度，界面会注明。
-- 和弦按未静音声部逐小节估计。证据不足时按参考调性提供可选配和弦，罗马数字级数随参考调性变化。这些建议不改变音频。
-
-## 项目结构与测试
-
-- index.html、paper.css、app.js 负责创作、编辑、灵感和读谱交互。
-- tempo.js 估算速度并换算拍数。quantize.js 负责网格推荐、对齐和逐音位移。versions.js 管理每首作品的自动与命名版本。
-- variation.js 按共同的和声和节奏重写多个声部。
-- music.js 调度播放、节拍器、MIDI 与 WAV。bank.js 和 voice.js 提供 14 种采样音色及合成回退。
-- sheet.js、fingering.js、notation.js 负责谱面量化、和声建议、指法和 SVG 排版。
-
-使用 Node.js 20 或更新版本，在根目录运行以下命令。
+Use Node.js 20 or later to run all test suites from the project root in a POSIX shell.
 
 ```sh
-node tests/ensemble-tests.cjs
-node tests/metronome-tests.cjs
-node tests/fingering-tests.cjs
-node tests/sheet-test.cjs
-node tests/variation-test.cjs
-node tests/quantize-test.cjs
-node tests/versions-test.cjs
-node tests/tempo-test.cjs
-node tests/pulse-test.cjs
-node tests/timing-view-test.cjs
+for test in tests/*.cjs; do
+  node "$test" || exit 1
+done
 ```
 
-浏览器打开 [音频自检](http://127.0.0.1:8000/tests/v3-audio-check.html)，点「开始自检」。测试会播放声音。
+To check sound output, start the local server, open the [audio check](http://127.0.0.1:8000/tests/v3-audio-check.html) and click **开始自检**. This plays audio.
 
-## 许可
+| Area | Files |
+| --- | --- |
+| Editor and interface | `index.html`, `paper.css`, `app.js` |
+| Tempo, alignment and history | `tempo.js`, `quantize.js`, `versions.js` |
+| Multi-part variations | `variation.js` |
+| Playback, samples and export | `music.js`, `voice.js`, `bank.js` |
+| Score layout, chord estimates and fingering | `sheet.js`, `notation.js`, `fingering.js` |
 
-应用代码采用 [MIT 许可](LICENSE)，Copyright © 2026 kxc1006。单音采样改编自 Frank Wen 的 FluidR3 GM，见 [采样许可](FluidR3-LICENSE.txt)。字体独立适用 SIL Open Font License 1.1，见 [Bebas Neue](fonts/OFL.txt)、[DM Mono](fonts/DM-Mono-OFL.txt) 及 [Noto Serif CJK](fonts/Noto-CJK-OFL.txt)。
+## Release archive
+
+| Version | Highlights | Source |
+| --- | --- | --- |
+| [v3.3.1](https://github.com/kxc1006/melody-ink/releases/tag/v3.3.1) | Long-phrase navigation and playback tracking in the alignment preview | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.3.1.zip) |
+| [v3.3.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.3.0) | BPM suggestions and independent metronome timing | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.3.0.zip) |
+| [v3.2.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.2.0) | Beat alignment, manual timing and local version history | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.2.0.zip) |
+| [v3.1.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.1.0) | Whole-song variations with per-part selection | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.1.0.zip) |
+| [v3.0.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.0.0) | Instrument mixer, sampled sounds, scores and metronome | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.0.0.zip) |
+| [v2.0.0](https://github.com/kxc1006/melody-ink/releases/tag/v2.0.0) | Multi-part editing, variable playback speed and MIDI export | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v2.0.0.zip) |
+| [v1.0.0](https://github.com/kxc1006/melody-ink/releases/tag/v1.0.0) | Pitch sketching and rhythm tapping for a single part | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v1.0.0.zip) |
+
+## License and credits
+
+Code © 2026 kxc1006, distributed under the [MIT License](LICENSE). Instrument samples are adapted from Frank Wen’s FluidR3 GM under the [sample license](FluidR3-LICENSE.txt). Fonts are distributed under the SIL Open Font License 1.1. See [Bebas Neue](fonts/OFL.txt), [DM Mono](fonts/DM-Mono-OFL.txt) and [Noto Serif CJK](fonts/Noto-CJK-OFL.txt).
+
+---
+
+## 简体中文
+
+[打开音迹](https://kxc1006.github.io/melody-ink/) · [下载 v3.3.1](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.3.1.zip) · [历次发布](https://github.com/kxc1006/melody-ink/releases) · [English](#melody-ink)
+
+音迹是一款在浏览器里写旋律的工具。先哼一遍心里的旋律，上下滑动找到每个音，再把节奏敲出来。你可以加一条贝斯，开着节拍器合练，也可以边听边看谱。
+
+界面使用简体中文，支持离线运行。无需注册、麦克风或编译安装。
+
+### 写第一句旋律
+
+1. **01 找音高**。在「＋」列或末音右侧的空白处上下拖动，松手加音。已有音符的整列都能用来改音。左右滑动或滚动鼠标滚轮可浏览长旋律。
+2. **02 敲节奏**。每个音敲一下，按住多久就响多久。松手后停一会儿再敲，就能留出休止。电脑上也可以用空格键。
+3. **播放**。拖动进度条或全曲总览，跳到想听的地方。0.5× 到 2× 的倍速只影响试听。
+4. **添加声部**。点乐器栏的「＋」，从 14 种采样音色中选择。点乐器名切换声部，拖滑杆调音量，点喇叭静音。「···」可换音色或调整进入时间。点「全部声部」可用不同颜色叠加显示各声部。
+5. **复制乐句**。按住 Shift 点另一个音，或输入起止编号来选段。Ctrl 或 ⌘ 配合 A、C、V 分别用于全选、复制和粘贴，也能跨声部粘贴。
+
+### 速度与节拍
+
+敲完一段后点 **BPM**。当前声部有至少 4 个起音时，音迹会根据敲击间隔估算速度。点「采用推荐」试一试，也可以「手动打拍」。节奏太自由时可能没有推荐值。点「带节拍器试听」，满意后点「完成」。
+
+| 想做什么 | 选择 | 效果 |
+| --- | --- | --- |
+| 让节拍器跟着原来的演奏走 | **保持原速** | 改变节拍器、拍线和谱面。所有声部的实际起音、音长和间隔保持不变。 |
+| 让整首歌变快或变慢 | **整曲变速** | 保留原来的拍数，所有声部一起变速，实际时长随之变化。 |
+| 让音符落得更准 | **对齐节拍** | 试听后点「应用调整」才会移动音符。 |
+
+已有作品默认选择「保持原速」。速度范围为 40–220 BPM，两种模式都能在保存前按实际速度试听。节拍器每四拍强调第一拍。关掉节拍器仍可看四个圆点数拍，在「显示 → 节拍小圆点」里可以隐藏。
+
+- **智能对齐**可处理选段、当前声部或全部声部，包含静音轨。网格可选整拍、半拍、三连音或四分之一拍，力度可调 0% 到 100%。主拍清晰时，推荐方案会尽量保留拍内的长短比例。密集音会自动细分。勾选「对齐音尾」可同时调整结束位置，默认尽量保留原音长，必要时缩短到下一音之前。
+- **手动微调**时，直接点图中的音符或输入音符编号。拖动滑杆，或点「提前」「推迟」每次移动 10 毫秒。相邻音的起点保持不变。两种模式各有独立试听稿，需要叠加时先应用一种，再打开另一种。
+- **长乐句预览**在智能模式下每屏显示 8 拍，手动模式下每屏显示 4 拍。左右拖动任一行、拖动滑杆或点两侧翻页键即可浏览整段。试听时自动翻页。「听原版」和「听调整后」从同一位置开始。滑动预览可改变试听起点，已选的调整范围保持不变。
+
+### 找灵感
+
+主动点「灵感」后才会在本机分析旋律。
+
+- **修改与续写**会给出修改建议和续写示例。对比试听后可以复制或采纳。
+- **随机漫游**会不断播放新乐句，直到你按下暂停。听到喜欢的片段后点「采纳」，选好起止音，关闭前点「复制」或「加到末尾」。
+- **全曲改写**可以保留节奏换音高、给多个声部一起加切分，或尝试不同和声。默认选中所有非空声部，取消勾选可保留某轨的原句。可以从同一进度对比试听、点「换一版」或单独复制某轨。点「一键采纳全曲」或「采纳所选声部」后，原有音色、进入时间、音量和静音设置都保留。整次改写可以一次撤销，直接关闭则保留原稿。
+
+### 看谱与导出
+
+点 **03 看谱** 查看当前声部，点谱面可定位，播放时自动翻页。顶部的「显示」可以开关谱面标记。
+
+- 吉他谱、贝斯谱标出弦号、品位和节奏。默认使用标准调弦，六弦吉他按 22 品，四弦和低 B 五弦贝斯按 20 品排指。最上方是最细的弦，0 表示空弦。超出音域时可调整谱面八度。
+- 钢琴谱将同一条旋律按音区分到高、低音谱表。谱面采用 4/4 拍，时值近似到十六分音符，密集音可能进一步细分。播放仍保留实际节奏。
+- 根据未静音声部逐小节估算和弦。选大调或小调可查看罗马数字级数。和弦仅作参考，不会自动添加伴奏。
+
+点谱面下方的下载图标可保存独立的 HTML 乐谱，在浏览器中打印。点「导出」可保存多轨 MIDI 或混音 WAV，均不含节拍声。MIDI 时间会有刻度取整误差。
+
+### 作品与版本
+
+作品和历史版本保存在当前浏览器、当前站点的 `localStorage` 中。不同网址、设备或浏览器之间不会自动同步。分享编辑器链接不会分享你的作品。
+
+在「版本」中可以给作品命名存档、试听、比较和恢复。自 v3.2.0 起，每首最多保留 12 份自动版本，命名版另存，受本地空间限制。切换前会先保存当前稿，再恢复所选版本的音符、速度、音色和混音，保留当前作品名。删除作品也会删除它的历史版本。
+
+**清理浏览器数据前请先导出 MIDI 和 WAV。** 它们可以保留音符或音频，当前版本还不能通过导入这些文件还原可编辑工程。
+
+### 本地运行与测试
+
+下载并**完整解压**源码包，保留目录结构，用浏览器打开 `index.html`。也可以在项目根目录运行以下命令，再打开[本地编辑器](http://127.0.0.1:8000/)。
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+使用 Node.js 20 或更新版本，在项目根目录用兼容 POSIX 的终端运行全部测试。
+
+```sh
+for test in tests/*.cjs; do
+  node "$test" || exit 1
+done
+```
+
+启动本地服务器后，可打开[音频自检](http://127.0.0.1:8000/tests/v3-audio-check.html)，点「开始自检」。测试会播放声音。
+
+| 功能 | 文件 |
+| --- | --- |
+| 编辑器与界面 | `index.html`、`paper.css`、`app.js` |
+| 速度、节拍对齐与版本 | `tempo.js`、`quantize.js`、`versions.js` |
+| 多声部改写 | `variation.js` |
+| 播放、采样与导出 | `music.js`、`voice.js`、`bank.js` |
+| 排谱、和弦估算与指法 | `sheet.js`、`notation.js`、`fingering.js` |
+
+### 历史版本
+
+| 版本 | 主要功能 | 源码 |
+| --- | --- | --- |
+| [v3.3.1](https://github.com/kxc1006/melody-ink/releases/tag/v3.3.1) | 长乐句滑动预览与试听跟随 | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.3.1.zip) |
+| [v3.3.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.3.0) | 推荐 BPM 与保持原速 | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.3.0.zip) |
+| [v3.2.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.2.0) | 节拍对齐、手动微调与本地版本历史 | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.2.0.zip) |
+| [v3.1.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.1.0) | 全曲改写与分声部采纳 | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.1.0.zip) |
+| [v3.0.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.0.0) | 声部混音、采样音色、乐谱与节拍器 | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.0.0.zip) |
+| [v2.0.0](https://github.com/kxc1006/melody-ink/releases/tag/v2.0.0) | 多声部编辑、倍速试听与多轨 MIDI 导出 | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v2.0.0.zip) |
+| [v1.0.0](https://github.com/kxc1006/melody-ink/releases/tag/v1.0.0) | 单声部找音高与敲节奏 | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v1.0.0.zip) |
+
+### 许可与鸣谢
+
+应用代码采用 [MIT 许可](LICENSE)，© 2026 kxc1006。乐器单音采样改编自 Frank Wen 的 FluidR3 GM，见[采样许可](FluidR3-LICENSE.txt)。字体分别适用 SIL Open Font License 1.1，见 [Bebas Neue](fonts/OFL.txt)、[DM Mono](fonts/DM-Mono-OFL.txt) 和 [Noto Serif CJK](fonts/Noto-CJK-OFL.txt)。
