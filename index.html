@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7f3e9">
+<meta name="description" content="听着找音，跟着敲节奏。一个用手指写旋律的随身乐器。">
+<title>音迹 · Melody Ink</title>
+<link rel="icon" href="./mark.svg">
+<link rel="preload" href="./fonts/BebasNeue_400Regular.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="./paper.css">
+</head>
+<body>
+<div class="paper">
+<header>
+  <div class="identity"><img src="./mark.svg" width="30" height="30" alt=""><b>音迹</b></div>
+  <button id="rename" title="修改曲名"><span id="name"></span><i data-icon="pencil"></i></button>
+  <nav aria-label="乐曲管理">
+    <button id="create" title="新建空白旋律" aria-label="新建"><i data-icon="plus"></i><span>新建</span></button>
+    <button id="folder" title="我的作品" aria-label="作品"><i data-icon="folder"></i><span>作品</span></button>
+    <button id="export" title="导出 MIDI 或音频" aria-label="导出"><i data-icon="down"></i><span>导出</span></button>
+  </nav>
+</header>
+<main>
+  <div class="mast">
+    <svg viewBox="0 0 522 100" class="masttype" role="img" aria-label="Melody Ink"><text x="0" y="94" textLength="348" lengthAdjust="spacingAndGlyphs">MELODY</text><text x="372" y="94" textLength="150" lengthAdjust="spacingAndGlyphs">INK</text></svg>
+    <svg aria-hidden="true" id="wave" viewBox="0 0 420 130" preserveAspectRatio="none"></svg>
+  </div>
+  <div class="directions">
+   <div id="modes" role="group" aria-label="创作步骤">
+    <button id="find" aria-pressed="true"><span>01</span>找音高</button>
+    <button id="beat" aria-pressed="false"><span>02</span>敲节奏</button>
+   </div>
+   <div class="sound">
+    <button id="tone"><i data-icon="piano"></i><span id="instrument">电钢琴</span><i data-icon="chevron"></i></button>
+    <button id="tempo" aria-label="调整速度"><i data-icon="metro"></i><span id="bpm">96</span><span class="bpm">BPM</span></button>
+   </div>
+  </div>
+  <section id="work">
+   <div class="intro">
+    <div><h1 id="headline"></h1><p id="guide"></p></div>
+    <button id="settings"><i data-icon="tune"></i><span id="modeLabel">自然音</span><i data-icon="chevron"></i></button>
+    <button id="abort" hidden>取消重敲</button>
+   </div>
+   <div id="surface">
+    <div id="graph" role="application" tabindex="0" aria-label="音高画布。按上下方向键找音，回车加入；左右选择音符，删除键删除。">
+      <svg id="score" aria-hidden="true"></svg>
+      <div id="blank" hidden><i data-icon="finger"></i><span>按住这里，试试第一个音</span></div>
+      <span id="feedback" hidden></span>
+    </div>
+    <div id="rhythm" hidden>
+     <button id="tap"><i data-icon="finger"></i><strong id="tapText">敲这里</strong><span id="step"></span></button>
+    </div>
+   </div>
+   <div id="navline"><button id="prev" aria-label="上一组音符"><i data-icon="prior"></i></button><span id="page"></span><button id="next" aria-label="下一组音符"><i data-icon="next"></i></button></div>
+   <div class="transport">
+    <button id="play"><i data-icon="play"></i><span>播放</span></button>
+    <button id="loop" title="循环播放" aria-pressed="false" aria-label="循环"><i data-icon="loop"></i><span>循环</span></button>
+    <div id="elapsed"></div>
+    <div class="tools">
+     <button id="undo" aria-label="撤销" title="撤销"><i data-icon="undo"></i></button>
+     <button id="redo" aria-label="重做" title="重做"><i data-icon="redo"></i></button>
+     <span class="divider"></span>
+     <button id="edit" aria-label="编辑选中的音符" title="调整选中的音"><i data-icon="note"></i><span>编辑</span></button>
+     <button id="remove" aria-label="删除选中的音" title="删除选中的音"><i data-icon="erase"></i><span>删除</span></button>
+    </div>
+   </div>
+  </section>
+</main>
+<footer>
+  <div id="status"><span id="count"></span><span id="save"></span></div>
+  <div><button id="resetBeats" hidden>恢复等拍</button><button id="clear">清空</button><button id="help" aria-label="使用说明"><i data-icon="question"></i><span>使用说明</span></button></div>
+</footer>
+</div>
+<dialog id="modal" aria-labelledby="dialogTitle"><div class="dialogHead"><h2 id="dialogTitle"></h2><button id="close" aria-label="关闭"><i data-icon="close"></i></button></div><div id="box"></div></dialog>
+<div id="message" role="status" aria-live="polite"></div>
+<script src="voice.js"></script>
+<script src="music.js"></script>
+<script src="app.js"></script>
+</body></html>
