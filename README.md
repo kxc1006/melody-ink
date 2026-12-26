@@ -1,53 +1,52 @@
 # 音迹 · Melody Ink
 
-听着找音，跟着敲节奏，再添上贝斯或吉他。用鼠标或手指就能写多声部旋律，无需识谱或打开麦克风。
+用手指或鼠标写旋律，分声部排练，直接看谱。界面为简体中文，支持离线运行，无需账号、麦克风或云端模型。
 
-Melody Ink is a browser-based melody sketchbook. Find pitches by ear, tap a rhythm, layer instruments, and export a multitrack MIDI file or a WAV mix. No microphone, server-side storage, or build step is required.
+Melody Ink is a local, browser-based composition tool. Sketch pitches, tap rhythms, mix sampled instruments and follow a live score. No build or microphone required.
 
-## 本地运行
+## 开始使用
 
-在项目根目录启动静态服务器。
+直接在现代浏览器中打开 index.html，或在项目根目录启动静态服务器。
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-用支持 Web Audio 的浏览器打开 [音迹](http://127.0.0.1:8000/)。生成 WAV 还需要浏览器支持 OfflineAudioContext。
+打开 [本地编辑器](http://127.0.0.1:8000/)。作品自动保存到当前浏览器的 localStorage。同一站点可载入此前的多声部作品。不同地址、浏览器或设备之间不会同步。清理浏览器数据前请导出 MIDI 和 WAV。当前版本不支持导入还原工程。
 
-## 写一首合奏曲
+## 写歌与排练
 
-1. 打开示例《初晴》试听，或点「新建」开始空白作品。
-2. 在「找音高」画布的末尾上下滑动试听，松手记下。已有音符的整列都可以改音，左右滑动画布或滚动鼠标滚轮浏览长旋律。
-3. 切到「敲节奏」，每个音按一次。按住决定音长，松开到下一次按下之间的时间决定停顿。也可以点「编辑」调整。
-4. 点乐器名旁的「＋」添加声部。可以复制旋律再修改，也可以先拖动进度，让新声部从指定位置加入。点乐器名切换声部、换音色、调音量或静音。
-5. 拖动进度条复听，选择 0.5× 到 2× 调整试听速度。修改 BPM 会同时改变所有声部和导出速度。
-6. 导出 WAV 合奏音频或 MIDI 分轨文件。导出时会跳过静音声部，并保留原速。
+1. 点「找音高」，在空白处上下滑动试听，松开加音。已有音符所在的列用来改音。横向滑动或滚动鼠标滚轮可浏览长旋律。
+2. 点「敲节奏」，为每个音按一下，按住的时间决定音长。点速度旁的节拍器打拍，第一拍重音。播放会同步节拍，导出不含节拍声。
+3. 在乐器栏点「＋」添加声部。按乐器名切换，滑杆调音量，喇叭静音。图层按钮可叠加所有声部。点击「···」可换音色或调整进入时间。
+4. 按住 Shift 点另一音选择范围，也可输入音符起止编号。Ctrl 或 ⌘ 加 A、C、V 用于全选、复制和粘贴。旋律可跨声部复制。
+5. 点「灵感」才会在本机进行规则分析，试听改写和续写，按需采纳。随机漫游会持续生成新乐句。点「采纳」后选择要保留的范围，试听、复制或加入作品。关闭前请保留需要的部分。
+6. 拖动进度条或全曲总览定位，0.5× 至 2× 控制试听速度。速度数字修改所有声部的 BPM。播放途中可以切到「看谱」。
+7. 选择吉他、四弦或五弦贝斯或钢琴，点谱面定位，自动翻页。保存的 HTML 乐谱内嵌矢量图，可离线查看和打印。点顶部眼睛图标调整显示内容。
 
-## v2.0.0
+## 读谱范围
 
-- 支持电钢琴、贝斯、吉他、长笛和弦乐五种合成音色，每个声部独立编辑。
-- 支持连续滑动，取消首版的 96 个音符上限。实际容量受浏览器存储空间和设备性能限制。
-- 作品自动保存在当前浏览器的 localStorage。同一来源下可读取首版作品，并保留旧数据。换设备或清理站点数据前请先导出。当前无法从 MIDI 或 WAV 恢复可编辑工程。
-- [查看单声部首版](https://github.com/kxc1006/melody-ink/tree/fa3131b1cacd549d17d20ba5e6150e0ddba8ee38)
+- 每次显示一个单旋律声部，钢琴按音区分到高、低音谱表。默认 4/4，起音和时值近似到十六分音符，密集音可能在谱面上展开。原始节奏保留在播放中。
+- 吉他采用标准六弦 22 品，贝斯采用标准四弦或低 B 五弦 20 品。按相邻音移动距离分配指法。自动适配时可能在谱面上整体移八度，界面会注明。
+- 和弦按未静音声部逐小节估计。证据不足时按参考调性提供可选配和弦，罗马数字级数随参考调性变化。这些建议不改变音频。
 
-## 文件结构
+## 项目结构与测试
 
-| 文件 | 用途 |
-| --- | --- |
-| `index.html`、`paper.css`、`mark.svg` | 页面、样式与图标 |
-| `app.js` | 音高与节奏编辑、声部管理、作品库 |
-| `music.js` | 多声部调度、MIDI 编码与 WAV 渲染 |
-| `voice.js` | Web Audio 实时乐器合成 |
-| `fonts/` | 本地字体及其许可证 |
+- index.html、paper.css、app.js 负责创作、编辑、灵感和读谱交互。
+- music.js 调度播放、节拍器、MIDI 与 WAV。bank.js 和 voice.js 提供 14 种采样音色及合成回退。
+- sheet.js、fingering.js、notation.js 负责谱面量化、和声建议、指法和 SVG 排版。
 
-## Quick start
+使用 Node.js 20 或更新版本，在根目录运行以下命令。
 
-Run `python3 -m http.server 8000 --bind 127.0.0.1` and visit [localhost](http://127.0.0.1:8000/). Use **01** to add notes at the end or retune any filled column. Use **02** to tap the rhythm. Select **＋** next to the instrument to layer a new part. Use **导出** for MIDI and WAV. Playback speed is independent of project tempo.
+```sh
+node tests/ensemble-tests.cjs
+node tests/metronome-tests.cjs
+node tests/fingering-tests.cjs
+node tests/sheet-test.cjs
+```
 
-## 许可与字体
+浏览器打开 [音频自检](http://127.0.0.1:8000/tests/v3-audio-check.html)，点「开始自检」。测试会播放声音。
 
-应用代码采用 [MIT 许可证](LICENSE)，Copyright © 2026 kxc1006。界面字体各自遵循 SIL Open Font License 1.1。
+## 许可
 
-- [Bebas Neue Regular](fonts/OFL.txt)
-- [DM Mono Regular](fonts/DM-Mono-OFL.txt)
-- [Noto Serif CJK SC Bold](fonts/Noto-CJK-OFL.txt)（`Song.woff`）
+应用代码采用 [MIT 许可](LICENSE)，Copyright © 2026 kxc1006。单音采样改编自 Frank Wen 的 FluidR3 GM，见 [采样许可](FluidR3-LICENSE.txt)。字体独立适用 SIL Open Font License 1.1，见 [Bebas Neue](fonts/OFL.txt)、[DM Mono](fonts/DM-Mono-OFL.txt) 及 [Noto Serif CJK](fonts/Noto-CJK-OFL.txt)。

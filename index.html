@@ -16,6 +16,13 @@
   <div class="identity"><img src="./mark.svg" width="30" height="30" alt=""><b>音迹</b></div>
   <button id="rename" title="修改曲名"><span id="name"></span><i data-icon="pencil"></i></button>
   <nav aria-label="乐曲管理">
+    <div class="views">
+      <button id="display" aria-expanded="false" aria-controls="visibility" aria-label="显示内容" title="选择显示内容"><i data-icon="eye"></i><span>显示</span></button>
+      <div id="visibility" hidden>
+        <div class="visTitle"><b>显示内容</b><button id="restoreView">恢复默认</button></div>
+        <div id="visChoices"></div>
+      </div>
+    </div>
     <button id="create" title="新建空白旋律" aria-label="新建"><i data-icon="plus"></i><span>新建</span></button>
     <button id="folder" title="我的作品" aria-label="作品"><i data-icon="folder"></i><span>作品</span></button>
     <button id="export" title="导出 MIDI 或音频" aria-label="导出"><i data-icon="down"></i><span>导出</span></button>
@@ -30,11 +37,13 @@
    <div id="modes" role="group" aria-label="创作步骤">
     <button id="find" aria-pressed="true"><span>01</span>找音高</button>
     <button id="beat" aria-pressed="false"><span>02</span>敲节奏</button>
+    <button id="read" aria-pressed="false"><span>03</span>看谱</button>
    </div>
    <div class="sound">
-    <button id="tone" title="切换声部或更换音色"><i data-icon="piano"></i><span id="instrument">电钢琴</span><i data-icon="chevron"></i></button>
-    <button id="addPart" title="添加乐器声部" aria-label="添加乐器声部"><i data-icon="plus"></i></button>
-    <button id="tempo" aria-label="调整速度"><i data-icon="metro"></i><span id="bpm">96</span><span class="bpm">BPM</span></button>
+    <button id="idea" title="按需分析与随机旋律" aria-label="灵感"><i data-icon="idea"></i><span>灵感</span></button>
+    <button id="stack" title="将所有声部按实际音高和时间叠在同一张画布上" aria-pressed="false" aria-label="显示全部声部"><i data-icon="layers"></i><span>全部声部</span></button>
+    <button id="clicker" title="开启节拍器" aria-label="节拍器" aria-pressed="false"><i data-icon="metro"></i><span>节拍器</span><b id="beatNo" aria-hidden="true"></b></button>
+    <button id="tempo" aria-label="调整速度"><span id="bpm">96</span><span class="bpm">BPM</span></button>
    </div>
   </div>
   <section id="work">
@@ -43,7 +52,16 @@
     <button id="settings"><i data-icon="tune"></i><span id="modeLabel">自然音</span><i data-icon="chevron"></i></button>
     <button id="abort" hidden>取消重敲</button>
    </div>
-   <div id="surface">
+   <div id="desk">
+    <aside id="mixer" aria-label="乐器与音量">
+     <div class="mixTitle">
+      <span>乐器</span>
+      <button id="addPart" title="添加乐器声部" aria-label="添加乐器声部"><i data-icon="plus"></i><span>添加</span></button>
+     </div>
+     <div id="voices"></div>
+    </aside>
+    <div id="editor">
+    <div id="surface">
     <div id="graph" role="application" tabindex="0" aria-label="音高画布。按上下方向键找音，回车加入；左右选择音符，删除键删除。">
       <svg id="score" aria-hidden="true"></svg>
       <div id="blank" hidden><i data-icon="finger"></i><span>按住这里，试试第一个音</span></div>
@@ -53,6 +71,28 @@
      <button id="tap"><i data-icon="finger"></i><strong id="tapText">敲这里</strong><span id="step"></span></button>
     </div>
    </div>
+   <section id="sheet" hidden aria-label="实时乐谱">
+    <div class="sheetBar">
+     <div id="types" role="group" aria-label="乐谱类型">
+      <button data-kind="guitar" id="guitarTab" aria-label="吉他六线谱">吉他<span>六线谱</span></button>
+      <button data-kind="bass" id="bassTab" aria-label="贝斯四弦谱">四弦贝斯</button>
+      <button data-kind="five" id="fiveTab" aria-label="贝斯五弦谱">五弦贝斯</button>
+      <button data-kind="piano" id="pianoStaff" aria-label="钢琴五线谱">钢琴<span>五线谱</span></button>
+     </div>
+     <div class="sheetOptions">
+      <label id="chordOptions">参考调性<select id="keyChoice" aria-label="参考调性"></select></label>
+      <label id="octaveOptions">谱面八度<select id="octChoice" aria-label="谱面八度">
+       <option value="auto">自动适配</option><option value="0">原音高</option><option value="-1">低八度</option><option value="-2">低两个八度</option><option value="1">高八度</option>
+      </select></label>
+     </div>
+    </div>
+    <div id="sheets"></div>
+    <div class="sheetFoot"><span id="sheetInfo"></span><div class="sheetPages">
+    <button id="saveSheet" aria-label="保存全部乐谱" title="保存整份乐谱，可用浏览器打印或另存为 PDF"><i data-icon="down"></i><span>保存乐谱</span></button>
+    <button id="sheetPrev" aria-label="上一页谱"><i data-icon="prior"></i></button>
+    <span id="sheetPage"></span>
+    <button id="sheetNext" aria-label="下一页谱"><i data-icon="next"></i></button></div></div>
+   </section>
    <div id="navline">
     <output id="now">00:00</output><input id="seek" type="range" min="0" step="any" value="0" aria-label="拖动播放进度">
     <span id="elapsed"></span>
@@ -73,6 +113,24 @@
      <button id="remove" aria-label="删除选中的音" title="删除选中的音"><i data-icon="erase"></i><span>删除</span></button>
     </div>
    </div>
+    </div>
+    <aside id="clips" aria-label="乐句">
+      <div class="clipHead"><b>乐句</b><button id="whole">全选</button></div>
+      <div class="limits" id="limits">
+        <label>从<input id="fromN" aria-label="选段起点" type="number" min="1" step="1" value="1"></label>
+        <span>—</span><label>到<input id="toN" aria-label="选段终点" type="number" min="1" step="1" value="1"></label>
+      </div>
+      <div id="clipSummary"></div>
+      <div class="clipButtons">
+       <button id="audition" title="试听选段" aria-label="试听选段"><i data-icon="play"></i><span>试听选段</span></button>
+       <button id="copy" title="复制选段" aria-label="复制选段"><i data-icon="copy"></i><span>复制</span></button>
+       <button id="paste" title="粘贴到选段后" aria-label="粘贴到选段后"><i data-icon="paste"></i><span>粘贴</span></button>
+      </div>
+      <div id="clipboard" hidden><span id="clipLabel"></span><svg id="clipPreview" viewBox="0 0 170 48" aria-hidden="true"></svg><button id="pasteTail">粘到末尾</button></div>
+    </aside>
+   </div>
+   <section id="overview" aria-label="全曲总览"><div class="overviewHead"><b>全曲</b><span id="overviewTime"></span></div>
+    <div id="overviewBoard" aria-label="拖动全曲总览定位"><svg id="overviewSvg" aria-hidden="true"></svg><span id="overviewHead"></span></div></section>
   </section>
 </main>
 <footer>
@@ -82,7 +140,11 @@
 </div>
 <dialog id="modal" aria-labelledby="dialogTitle"><div class="dialogHead"><h2 id="dialogTitle"></h2><button id="close" aria-label="关闭"><i data-icon="close"></i></button></div><div id="box"></div></dialog>
 <div id="message" role="status" aria-live="polite"></div>
+<script src="bank.js"></script>
 <script src="voice.js"></script>
 <script src="music.js"></script>
+<script src="notation.js"></script>
+<script src="fingering.js"></script>
+<script src="sheet.js"></script>
 <script src="app.js"></script>
 </body></html>

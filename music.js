@@ -1,8 +1,9 @@
 'use strict';
 const Music = (() => {
-  let ctx, live, began = 0;
-  const freqNote = (n, part) => n.p + (part.shift || 0) + (part.tone === 'bass' ? -12 : 0);
-  const level = part => part.muted ? 0 : Math.max(0, Math.min(1, part.volume ?? 1));
+  let ctx, live, mixer, began = 0;
+  const freqNote = (n, part) => n.p + (part.shift || 0) + (part.tone === 'bass' || part.tone === 'cello' ? -12 : 0);
+  const volumeOf = part => Math.max(0, Math.min(1, part.volume ?? 1));
+  const level = part => part.muted ? 0 : volumeOf(part);
   const beats = part => part.notes.length
     ? part.notes.reduce((t, n) => t + n.span, part.offset || 0) : 0;
   const duration = song => song.parts.reduce((t, p) => Math.max(t, beats(p)), 0) * 60 / song.bpm;
@@ -26,38 +27,57 @@ const Music = (() => {
     hush();
     if (n.p == null) return;
     began = c.currentTime;
-    live = HumVoice.play(c, c.destination, freqNote(n, part), began, part.tone);
+    // Audition independently of the playback bus, even when the part is muted.
+    const preview = c.createGain();
+    preview.gain.value = volumeOf(part);
+    preview.connect(c.destination);
+    live = HumVoice.play(c, preview, freqNote(n, part), began, part.tone);
     if (!hold) live.stop(began + .42);
   }
 
   // Freeze event positions in beats. Rests advance the clock even on silent tracks.
-  function score(song) {
+  function score(song, keepSilent = false) {
     const tracks = [];
     let end = 0;
-    for (const part of song.parts) {
+    for (const [index, part] of song.parts.entries()) {
       if (!part.notes.length) continue;
       const events = [], volume = level(part);
       let at = part.offset || 0;
       for (const n of part.notes) {
         const len = Math.min(n.len, n.span);
-        if (volume && n.p != null && len > 0) {
+        if ((keepSilent || volume) && n.p != null && len > 0) {
           events.push({at, off: at + len, pitch: freqNote(n, part)});
         }
         at += n.span;
       }
       end = Math.max(end, at);
-      if (events.length) tracks.push({tone: part.tone, volume, events});
+      if (events.length) tracks.push({index, tone: part.tone, volume, events});
     }
     return {tracks, end, unit: 60 / song.bpm};
   }
+  // Match offline normalization even if initially muted parts become audible.
+  const divisor = tracks => Math.sqrt(Math.max(1, tracks.filter(t => t.volume > 0).length));
   function outputs(c, tracks) {
-    const headroom = Math.max(1, Math.sqrt(tracks.length));
+    const headroom = divisor(tracks);
     return tracks.map(track => {
       const bus = c.createGain();
       bus.gain.value = track.volume / headroom;
       bus.connect(c.destination);
       return bus;
     });
+  }
+  function fade(param, target, now) {
+    // Interrupt an in-flight slider gesture without jumping to its old target.
+    if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(now);
+    else {
+      const current = param.value;
+      param.cancelScheduledValues(now);
+      param.setValueAtTime(current, now);
+    }
+    param.linearRampToValueAtTime(target, now + .012);
+  }
+  function mix(index, part) {
+    mixer?.(index, level(part));
   }
   // Within one part both onset and note-off times are monotonic.
   function firstAfter(events, beat) {
@@ -70,10 +90,94 @@ const Music = (() => {
     return lo;
   }
 
-  function run(song, {from = 0, rate = 1, loop = () => false, show = () => {}, done = () => {}} = {}) {
-    const c = wake(), {tracks, end, unit} = score(song);
+  // Keep the click out of the instrument buses, previews and exported files.
+  // Polling fills a short window; the audio clock determines every actual onset.
+  const ahead = .16;
+  function clickTrack(c) {
+    const active = new Map();
+    function queue(pass, start, seconds, now, end = Infinity) {
+      const first = Math.max(0, Math.ceil((now - start) / seconds - 1e-8));
+      for (let beat = first; beat < end - 1e-8; beat++) {
+        const at = start + beat * seconds;
+        if (at >= now + ahead) break;
+        const key = pass + '/' + beat;
+        if (active.has(key)) continue;
+        const accent = beat % 4 === 0;
+        const osc = c.createOscillator(), env = c.createGain();
+        osc.frequency.value = accent ? 1480 : 990;
+        env.gain.setValueAtTime(0, at);
+        env.gain.linearRampToValueAtTime(accent ? .16 : .105, at + .001);
+        env.gain.exponentialRampToValueAtTime(.0001, at + .042);
+        osc.connect(env);
+        env.connect(c.destination);
+        const item = {pass, osc, env};
+        active.set(key, item);
+        osc.onended = () => {
+          osc.disconnect();
+          env.disconnect();
+          if (active.get(key) === item) active.delete(key);
+        };
+        osc.start(at);
+        osc.stop(at + .044);
+      }
+    }
+    function cancelAfter(pass = -1) {
+      for (const [key, item] of active) {
+        if (item.pass <= pass) continue;
+        item.env.disconnect();
+        item.osc.stop(c.currentTime);
+        active.delete(key);
+      }
+    }
+    return {queue, cancelAfter};
+  }
+
+  function practice(bpm, onBeat = () => {}) {
+    const c = wake(), click = clickTrack(c);
+    const seconds = 60 / (Number.isFinite(bpm) && bpm > 0 ? bpm : 96);
+    const start = c.currentTime + .025;
+    let previous = -1, running = true, frame;
+    function schedule() {
+      if (running) click.queue(0, start, seconds, c.currentTime);
+    }
+    function follow() {
+      if (!running) return;
+      const beat = Math.floor((c.currentTime - start) / seconds);
+      if (beat >= 0 && beat !== previous) {
+        previous = beat;
+        onBeat(beat % 4);
+      }
+      if (running) frame = requestAnimationFrame(follow);
+    }
+    schedule();
+    const timer = setInterval(schedule, 30);
+    frame = requestAnimationFrame(follow);
+    return () => {
+      running = false;
+      clearInterval(timer);
+      cancelAnimationFrame(frame);
+      click.cancelAfter();
+    };
+  }
+
+  function run(song, {from = 0, rate = 1, loop = () => false, metronome = () => false, show = () => {}, done = () => {}} = {}) {
+    // Silent buses still receive scheduled voices, so an unmute during a held
+    // note restores its current envelope and phase without replaying the attack.
+    const c = wake(), {tracks, end, unit} = score(song, true);
     hush();
     const buses = outputs(c, tracks);
+    const click = clickTrack(c);
+    function update(index, volume) {
+      const track = tracks.find(t => t.index === index);
+      if (!track || track.volume === volume) return;
+      const rebalance = (track.volume === 0) !== (volume === 0);
+      track.volume = volume;
+      const headroom = divisor(tracks), now = c.currentTime;
+      tracks.forEach((t, i) => {
+        if (rebalance || t === track) fade(buses[i].gain, t.volume / headroom, now);
+      });
+    }
+    mixer = update;
     const speed = Number.isFinite(rate) && rate > 0 ? rate : 1;
     const seconds = unit / speed, length = end * unit;
     const initial = Math.max(0, Math.min(length, from));
@@ -87,8 +191,10 @@ const Music = (() => {
     function stop() {
       if (!running) return;
       running = false;
+      if (mixer === update) mixer = null;
       clearInterval(timer);
       cancelAnimationFrame(frame);
+      click.cancelAfter();
       for (const item of voices) item.voice.stop(c.currentTime);
       voices.clear();
       // Release tails ring out before disconnecting the part buses.
@@ -115,7 +221,15 @@ const Music = (() => {
         queuedCycle = cycle;
         tracks.forEach(({events}, i) => { cursors[i] = events.length; });
       }
-      const last = repeat ? Math.max(cycle, Math.floor((now + .16 - origin) / period)) : cycle;
+      const last = repeat ? Math.max(cycle, Math.floor((now + ahead - origin) / period)) : cycle;
+      // A live toggle may need to fill or cancel beats within the existing
+      // look-ahead window, even when the note cursor has passed the loop edge.
+      if (metronome()) {
+        if (!repeat) click.cancelAfter(cycle);
+        for (let pass = cycle; pass <= last; pass++) {
+          click.queue(pass, origin + pass * period, seconds, now, end);
+        }
+      } else click.cancelAfter();
       for (let pass = Math.max(cycle, queuedCycle); pass <= last; pass++) {
         const start = origin + pass * period;
         const beat = (now - start) / seconds;
@@ -124,7 +238,7 @@ const Music = (() => {
           if (pass !== queuedCycle || (j < events.length && events[j].off <= beat)) {
             j = firstAfter(events, beat);
           }
-          while (j < events.length && start + events[j].at * seconds < now + .16) {
+          while (j < events.length && start + events[j].at * seconds < now + ahead) {
             const e = events[j++];
             const onset = Math.max(now, start + e.at * seconds);
             const off = start + e.off * seconds;
@@ -167,7 +281,10 @@ const Music = (() => {
       chunks.push('MTrk', new Uint8Array(big(events.length,4)), new Uint8Array(events));
     }
     chunk([0,255,81,3,...big(Math.round(60000000 / song.bpm),3)], 0);
-    const programs = {keys:4, bass:33, air:73, pluck:24, strings:48};
+    const programs = {
+      keys:4, piano:0, bass:33, pluck:24, steel:25, electric:27, air:73,
+      strings:48, violin:40, cello:42, sax:65, trumpet:56, marimba:12, organ:16
+    };
     tracks.forEach(({tone, events, volume}, i) => {
       const ch = i % 15 + (i % 15 >= 9 ? 1 : 0); // reserve channel 10 for GM percussion
       const bytes = [0,255,33,1,Math.floor(i / 15), 0,192|ch,programs[tone] ?? 0,
@@ -225,5 +342,5 @@ const Music = (() => {
     }
     return new Blob(chunks, {type:'audio/wav'});
   }
-  return {wake, hush, hear, run, midi, wav, duration, freqNote};
+  return {wake, hush, hear, run, mix, practice, midi, wav, duration, freqNote};
 })();

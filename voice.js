@@ -56,6 +56,9 @@
   }
 
   function play(ctx, destination, midi, when = ctx.currentTime, timbre = 'keys') {
+    if (window.InkPlayer && window.InkBank[timbre]) {
+      return window.InkPlayer.play(ctx, destination, midi, when, timbre);
+    }
     const start = Math.max(ctx.currentTime, when);
     const hz = 440 * 2 ** ((midi - 69) / 12);
     const tone = ({keys, air, pluck, strings, bass})[timbre] || keys;
