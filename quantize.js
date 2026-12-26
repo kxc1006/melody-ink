@@ -67,6 +67,79 @@ const Quantize = (() => {
     return a>b ? null : [a,b];
   }
 
+  function passage(part,a,b) {
+    let start=part.offset || 0, earliest=0;
+    for (let i=0;i<a;i++) {
+      earliest=start+part.notes[i].len;
+      start+=part.notes[i].span;
+    }
+    const at=[start];
+    for (let i=a;i<=b;i++) at.push(at.at(-1)+part.notes[i].span);
+    return {at,earliest,lockEnd:b+1<part.notes.length};
+  }
+
+  // Require repeated evidence of a one-beat pulse. A track end is not an
+  // attack. Two attacks close to one beat can only vote for it once.
+  function pulseAnchors(at) {
+    const anchors=[];
+    for (let i=0;i<at.length-1;i++) {
+      const beat=grid(at[i],1), error=Math.abs(beat-at[i]);
+      if (error>.16+EPS) continue;
+      const prev=anchors.at(-1);
+      if (prev?.beat===beat) {
+        if (prev.error<=error) continue;
+        anchors.pop();
+      }
+      anchors.push({i,beat,error});
+    }
+    const n=anchors.length;
+    if (n<4 || n<.7*(at.length-1)) return null;
+    let links=0, phase=0;
+    for (let k=0;k<n;k++) {
+      phase+=anchors[k].error;
+      if (k && anchors[k].beat===anchors[k-1].beat+1) links++;
+    }
+    return links>=.8*(n-1) && phase/n<=.09+EPS ? anchors : null;
+  }
+
+  function recommendPulse(song,{scope='track',range=null}={}) {
+    let found=false;
+    for (let t=0;t<song.parts.length;t++) {
+      const bounds=selection(song,t,scope,range);
+      if (!bounds) continue;
+      // Don't impose a leading part's rhythm on an unrelated accompaniment.
+      if (!pulseAnchors(passage(song.parts[t],...bounds).at)) return null;
+      found=true;
+    }
+    return found ? {step:1,strength:1,protectPulse:true,length:false,
+      reason:'主拍清晰，贴齐整拍，保留拍内的长短比例。'} : null;
+  }
+
+  function pulseTargets(at,earliest,lockEnd) {
+    const anchors=pulseAnchors(at);
+    if (!anchors) return null;
+    const end=at.length-1, first=anchors[0], last=anchors.at(-1);
+    // Translate pickups and the natural tail with the nearest anchor.
+    const startShift=Math.max(earliest-at[0],first.beat-at[first.i]);
+    first.beat=at[first.i]+startShift;
+    if (lockEnd) {
+      // A suffix can begin immediately after a very short final attack.
+      const room=at[end]-at[last.i];
+      if (Math.abs(last.beat-at[last.i])>room*.5) last.beat=at[last.i];
+    }
+    const tailShift=lockEnd ? 0 : last.beat-at[last.i];
+    anchors.push({i:end,beat:at[end]+tailShift});
+    const target=at.slice();
+    for (let i=0;i<=first.i;i++) target[i]+=startShift;
+    for (let k=1;k<anchors.length;k++) {
+      const a=anchors[k-1], b=anchors[k];
+      const scale=(b.beat-a.beat)/(at[b.i]-at[a.i]);
+      for (let j=a.i+1;j<b.i;j++) target[j]=a.beat+(at[j]-at[a.i])*scale;
+      target[b.i]=b.beat;
+    }
+    return target;
+  }
+
   // Score both the absolute onsets and the intervals heard within each line.
   // A small complexity penalty prevents a finer grid winning on tiny errors.
   function recommend(song,{scope='track',range=null}={}) {
@@ -152,19 +225,13 @@ const Quantize = (() => {
       result.total+=b-a+1;
       if (!strength) continue;
 
-      let start=part.offset || 0, earliest=0;
-      for (let i=0;i<a;i++) {
-        earliest=start+notes[i].len;
-        start+=notes[i].span;
-      }
-      const at=[start];
-      for (let i=a;i<=b;i++) at.push(at.at(-1)+notes[i].span);
-      const lockEnd=b+1<notes.length;
-      const target=boundaries(at,step,earliest,lockEnd);
+      const {at,earliest,lockEnd}=passage(part,a,b);
+      const protectedTimes=options.protectPulse && step===1 ? pulseTargets(at,earliest,lockEnd) : null;
+      const target=protectedTimes || boundaries(at,step,earliest,lockEnd);
       const moved=target.map((x,i)=>interpolate(at[i],x,strength));
       // Selected onsets are encoded as differences. Only the leading gap
       // before the selection may change. The suffix retains its absolute time.
-      adjustGap(part,a,moved[0]-start);
+      adjustGap(part,a,moved[0]-at[0]);
       for (let j=0;j<moved.length-1;j++) {
         const n=notes[a+j], oldLen=n.len, oldSpan=n.span;
         const span=moved[j+1]-moved[j];
@@ -186,5 +253,5 @@ const Quantize = (() => {
     if (result.maxMove<EPS) result.maxMove=0;
     return result;
   }
-  return {apply,recommend,move};
+  return {apply,recommend,recommendPulse,move};
 })();

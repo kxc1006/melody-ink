@@ -433,6 +433,10 @@ function panel(){
   $('graph').style.cursor=pitch?'crosshair':'default';
   $('headline').innerHTML=pitch?'上下滑动找音，<em>松手记下。</em>':'跟着心里的旋律，<em>敲出节奏。</em>';
   $('guide').textContent=pitch?(has?'整列改音，末尾加音，左右滑动。':'越往上音越高，慢慢试就好。'):(busy?'继续，按多久就响多久。':tapped?'已记下节奏，可试听或重新敲一遍。':'每次按下弹一个音，按多久就响多久。');
+  if(!busy&&tapped&&mode==='beat'){
+    const hint=pulseHint();
+    if(hint)$('guide').textContent=hint.bpm===song.bpm?'节拍器已接近你的速度。':'推荐 '+hint.bpm+' BPM，点速度可试听。';
+  }
   $('loop').setAttribute('aria-pressed',loop);
   $('play').innerHTML='<i data-icon="'+(running?'pause':'play')+'">'+icon(running?'pause':'play')+'</i><span>'+(running?'暂停':'播放')+'</span>';
   for(const id of ['play','export','loop','rewind','seek'])$(id).disabled=busy||!totalTime;
@@ -768,7 +772,8 @@ function tapEnd(id){
     n.span=Math.max(n.len,Math.min(1,prev));
     quietPractice();const result=record.notes;record=null;tapped=true;
     commit(()=>{track.notes=result;selected=i},true,true,'重敲节奏前');
-    notice('节奏已记下，可以试听或对齐节拍');return;
+    const hint=pulseHint();
+    notice(hint&&hint.bpm!==song.bpm?'推荐 '+hint.bpm+' BPM，点速度可试听':'节奏已记下，可以试听或对齐节拍');return;
   }
   record.i++;reveal(record.i);render();
 }
@@ -1747,24 +1752,91 @@ bind('settings',()=>{
     else{storeLocally();render()}
   })
 });
-bind('tempo',()=>{
-  let value=song.bpm,taps=[],resume=!!running,again=!!freeStop;
-  modal('作品速度',pair('speed')+'<input id="speed" type="range" min="40" max="220" aria-label="每分钟拍数"><button id="tapSpeed" class="plain">跟着节奏点几下</button><p>所有声部和导出的速度都会改变。只想慢放时，请用进度条旁的倍速。</p>'+done);
-  const set=v=>{value=v;$('speed').value=v};
-  const setPair=pairFn('speed',1,value,40,220,v=>v+' BPM',set);
-  set(value);
-  $('speed').oninput=()=>{set(+$('speed').value);setPair(value)};
+// Estimate from the selected performance, never from note lengths or release tails.
+// Changing the reference pulse is separate from changing the speed of the music.
+let pulseHintKey='',lastPulseHint=null;
+function pulseHint(){
+  const key=revision+'-'+song.active;
+  if(pulseHintKey!==key){lastPulseHint=Tempo.estimate(song);pulseHintKey=key}
+  return lastPulseHint;
+}
+function tempoDialog(fromAlignment=false){
+  if(!canEdit())return;
+  const current=song.bpm, resume=!!running, again=!!freeStop, has=!!totalTime;
+  const hint=pulseHint(), chosenRange=range?.slice();
+  let value=fromAlignment&&hint?hint.bpm:current,taps=[],lockTime=true;
+  const recommendation=hint?
+    '<div id="reference"><div><b>推荐 '+hint.bpm+' BPM</b><small>根据当前声部的 '+hint.count+' 个起音估算'+(hint.confidence==='low'?'，仅供参考':'')+'</small></div>'+
+    '<button id="useTempo" class="plain">采用推荐</button></div>':
+    '<p id="noHint">'+(track.notes.length<4?'在当前声部敲出至少 4 个音，就能估算速度。':'这段节奏较自由，试试跟着心里的拍子点几下。')+'</p>';
+  modal('速度与节拍器',
+    (has?options({keep:'保持原速',speed:'整曲变速'},'keep','speedMode'):'')+
+    recommendation+pair('speed')+
+    '<input id="speed" type="range" min="40" max="220" aria-label="每分钟拍数">'+
+    '<div class="speedTools"><button id="tapSpeed" class="plain">手动打拍</button><button id="resetSpeed" class="plain">还原 '+current+' BPM</button></div>'+
+    '<p id="tempoEffect"></p>'+
+    (has?'<div id="testPulse" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'+
+      '<button class="plain" id="testTempo">'+icon('play')+'带节拍器试听</button>':'')+
+    '<button class="primary" id="done">'+(fromAlignment?'完成，返回对拍':'完成')+'</button>',
+    endSnippet);
+  function describe(){
+    const time=totalTime*(lockTime?1:current/value);
+    $('tempoEffect').textContent=!has?'设置新作品的起始速度。':lockTime?
+      '只换节拍器和拍线。所有声部的起音和音长不变，全曲 '+time.toFixed(2)+' 秒。':
+      '所有声部一起变速。全曲从 '+totalTime.toFixed(2)+' 秒变为 '+time.toFixed(2)+' 秒。';
+    $('resetSpeed').disabled=value===current;
+    if(hint){
+      const picked=value===hint.bpm&&lockTime;
+      $('useTempo').textContent=picked?'已选用':'采用推荐';
+      $('useTempo').disabled=picked;
+    }
+    if(has)for(const b of $('speedMode').children)b.setAttribute('aria-pressed',b.dataset.val===(lockTime?'keep':'speed'));
+  }
+  function set(v,keepTaps=false){
+    endSnippet();
+    if(!keepTaps){taps=[];$('tapSpeed').textContent='手动打拍'}
+    value=v;$('speed').value=v;setPair(v);describe();
+  }
+  const setPair=pairFn('speed',1,value,40,220,v=>v+' BPM',v=>set(v));
+  $('speed').oninput=e=>set(+e.target.value);
+  if(has)choose('speedMode',mode=>{lockTime=mode==='keep';set(value)});
+  if(hint)bind('useTempo',()=>{lockTime=true;set(hint.bpm)});
+  bind('resetSpeed',()=>set(current));
   bind('tapSpeed',()=>{
-    let now=performance.now();if(taps.length&&now-taps.at(-1)>1850)taps=[];taps.push(now);if(taps.length>6)taps.shift();
-    if(taps.length>1){set(clamp(Math.round(60000*(taps.length-1)/(now-taps[0])),40,220));setPair(value)}
-    $('tapSpeed').textContent='已敲 '+taps.length+' 下';Music.hear({p:72},track)
+    endSnippet();
+    const now=performance.now();
+    if(taps.length&&now-taps.at(-1)>1850)taps=[];
+    taps.push(now);if(taps.length>6)taps.shift();
+    if(taps.length>1)set(clamp(Math.round(60000*(taps.length-1)/(now-taps[0])),40,220),true);
+    $('tapSpeed').textContent='已敲 '+taps.length+' 下';Music.hear({p:72},track);
   });
+  const draft=()=>lockTime?Tempo.regrid(song,value):{...song,bpm:value};
+  if(has)bind('testTempo',()=>{
+    const s=draft(),dots=Array.from($('testPulse').children);
+    // Audition at actual tempo even if transport playback is slowed down.
+    listenDraft($('testTempo'),s,0,()=>true,t=>{
+      const beat=t===null?-1:Math.floor(t*value/60)%4;
+      dots.forEach((el,i)=>el.classList.toggle('lit',i===beat));
+    },1);
+  });
+  set(value);
   bind('done',()=>{
     close();
-    if(song.bpm!==value)commit(()=>{position*=song.bpm/value;cue*=song.bpm/value;song.bpm=value});
-    if(resume)play();else if(again)practice();
-  })
-});
+    if(current!==value){
+      const next=draft();
+      commit(()=>{
+        if(lockTime)song.parts=next.parts;
+        else{position*=current/value;cue*=current/value}
+        song.bpm=value;range=chosenRange;reveal(selected);
+      },true,true,lockTime?'更换节拍器速度前':'整曲变速前');
+      notice(lockTime?'节拍器 '+value+' BPM，原速不变':'整曲已调整为 '+value+' BPM');
+    }
+    if(fromAlignment)timingDialog();
+    else if(resume)play();
+    else if(again)practice();
+  });
+}
+bind('tempo',()=>tempoDialog());
 bind('edit',()=>{
   if(selected<0)return;
   const n=copy(track.notes[selected]),rows=useRows();
@@ -1800,7 +1872,7 @@ function beatOnsets(part){
   return a;
 }
 function canHear(s){return s.parts.some(p=>p.notes.length&&!p.muted&&p.volume>0)}
-function listenDraft(button,score,from=0,click=()=>false,onTime=()=>{}){
+function listenDraft(button,score,from=0,click=()=>false,onTime=()=>{},previewRate=rate){
   const same=button.classList.contains('listening');
   endSnippet();
   if(same)return;
@@ -1812,7 +1884,7 @@ function listenDraft(button,score,from=0,click=()=>false,onTime=()=>{}){
     button.classList.remove('listening');
     button.innerHTML=label;onTime(null);
   };
-  const halt=Music.run(score,{from,rate,metronome:click,show:onTime,done:finish});
+  const halt=Music.run(score,{from,rate:previewRate,metronome:click,show:onTime,done:finish});
   stopSnippet=()=>{halt();finish()};
 }
 function timingDialog(){
@@ -1827,10 +1899,12 @@ function timingDialog(){
   let shown,windowStart,windowEnd,listenBeat;
   const gridOptions=[['整拍',1],['半拍',.5],['三连音',1/3],['1/4 拍',.25]];
   const starts=allStarts[partIndex];
-  const original=song;
+  const original=song, hint=pulseHint();
+  const offerBpm=hint&&hint.confidence!=='low'&&Math.abs(hint.bpm-song.bpm)>=3;
   modal('对齐节拍',
     options({auto:'智能对齐',hand:'手动微调'},'auto','timingMode')+
     '<div id="autoSetup" class="timingSetup">'+
+      (offerBpm?'<button id="checkPulse">先试听推荐速度 '+hint.bpm+' BPM　›</button>':'')+
       (Object.keys(choices).length>1?options(choices,scope,'timingScope'):'')+
       '<div class="qLine"><b>每格时长</b><button id="suggestGrid">恢复智能推荐</button></div>'+
       options(Object.fromEntries(gridOptions.map(([name],i)=>['g'+i,name])),'','timingGrid')+
@@ -1850,6 +1924,7 @@ function timingDialog(){
     '<div class="qLine" id="timingChecks"><label><input type="checkbox" id="previewClick" checked>试听带节拍器</label><label id="tailLabel"><input id="snapTail" type="checkbox">对齐音尾</label><button id="handClear" hidden>重置微调</button></div>'+
     '<div class="qButtons"><button class="plain" id="beforeTime">'+icon('play')+'听原版</button><button class="plain" id="afterTime">'+icon('play')+'听调整后</button></div>'+
     '<button class="primary" id="applyTiming">应用调整</button>',endSnippet);
+  if(offerBpm)bind('checkPulse',()=>{close();tempoDialog(true)});
   const steps=$('timingGrid'),slider=$('nudge');
   function diagram(){
     // The two lanes use one absolute time axis, so rests and offsets stay visible.
@@ -1916,7 +1991,8 @@ function timingDialog(){
       $('handOffset').textContent=delta===0?'原位':(delta<0?'提前 ':'推迟 ')+Math.abs(delta)+' ms';
       summary=changed?'已微调 '+changed+' 个音':'选择一个音，左右拖动调整起点';
     }else{
-      const q=Quantize.apply(original,{scope,range:region,step:gridStep,strength:amount,length:$('snapTail').checked});
+      const protect=autoResult.protectPulse&&gridStep===1;
+      const q=Quantize.apply(original,{scope,range:region,step:gridStep,strength:amount,length:$('snapTail').checked,protectPulse:protect});
       changed=q.changed;shown=q.song;
       $('amount').value=Math.round(100*amount);
       $('percent').textContent=$('amount').value+'%';
@@ -1932,7 +2008,7 @@ function timingDialog(){
     diagram();
   }
   function recommend(){
-    autoResult=Quantize.recommend(original,{scope,range:region});
+    autoResult=Quantize.recommendPulse(original,{scope,range:region})||Quantize.recommend(original,{scope,range:region});
     gridStep=autoResult.step;amount=autoResult.strength;$('snapTail').checked=false;
     update();
   }
@@ -2160,7 +2236,7 @@ bind('export',()=>{
   Music.wav(current).then(blob=>{if(!links.isConnected||!md.open)return;link(blob,'wav','下载 WAV 音频');note.textContent=''}).catch(()=>{note.textContent='当前浏览器无法生成 WAV，请尝试导出 MIDI。'});
 });
 bind('help',()=>{
-  modal('写一段旋律','<div class="helpText"><p><b>先找音高</b><br>哼出一个音，在「＋」列或右侧空白上下滑动试听，松手记下。已有音符的整列都能点按或上下拖动改音。横向滑动或滚动鼠标滚轮，查看更长的旋律。</p><p><b>再敲节奏</b><br>一音一下。按多久，音就响多久。松手后等一等再敲，下一个音就会晚一点。点「编辑」可以精调音长、停顿或复制这个音。</p><p><b>听一段，改一段</b><br>拖动进度条跳到任意位置，右边的倍速只影响试听。点 BPM 调整作品速度。</p><p><b>节拍器</b><br>点速度数字旁的节拍器即可打拍。播放、循环和敲节奏时每四拍强调第一拍，暂停即停。节拍声不会导出。点数字可改 BPM。</p><p><b>节拍提示与对齐</b><br>四个圆点按 BPM 轮流亮起，播放时跟随进度。可在「显示」里隐藏。点「对齐节拍」分析当前声部、选段或全部声部，选择网格和力度，或用「手动微调」逐音前后移动。试听两版后点应用，关闭则保持原样。</p><p><b>版本</b><br>点「版本」为现在的作品存一份命名稿。每首作品另保存最近 12 个自动版本，切换前会保留当前稿。版本只在此浏览器内保存。</p><p><b>看谱</b><br>点「03 看谱」为当前声部排谱。吉他和贝斯按标准调弦从上到下排列，第 1 弦最细，0 代表空弦。吉他按 22 品、贝斯按 20 品排指，超出音域可用谱面八度调节。钢琴用高、低音谱表呈现当前旋律。时值近似到十六分音符，延音线连接的是同一个音。点谱面定位，播放时自动翻页。点谱面下方的下载图标可保存完整网页版乐谱，在浏览器中打印或另存为 PDF。</p><p><b>和弦与级数</b><br>根据未静音声部的音高、重拍和时长，每小节给一个参考和弦。可选大调或小调查看级数。调性和八度只影响读谱，和弦不会生成伴奏。</p><p><b>显示内容</b><br>顶部眼睛图标可分别开关乐器、总览、操作提示、谱面标记等。显示偏好保存在当前浏览器。</p><p><b>加一件乐器</b><br>点乐器栏的「＋」加入新乐器。可以复制旋律改出和声，也可以先拖动进度，从那里加入。点名称切换声部，用滑杆调音量，点喇叭静音。「···」可换音色或移除声部。</p><p><b>看合奏</b><br>点「全部声部」，用不同颜色显示各声部实际音高和发声时间。可以直接点另一声部的音切换。再次点击回到单独编辑。</p><p><b>键盘</b><br>上下键试听，回车在末尾加音，左右键选择已有音，删除键删除。空格控制播放，在敲节奏时用空格敲击。用 Shift 加点击选择一段，或直接输入起止编号。Ctrl / ⌘ 加 C、V 可跨声部复制、粘贴。</p><p><b>找灵感</b><br>点「灵感」才会在本机分析当前旋律。可对比原句和示例，或在「随机漫游」中听到喜欢的一段后点「采纳」，再选起止音。保留到作品或复制后再关闭窗口。</p><p><b>全曲改写</b><br>点「灵感」里的「全曲改写」，在保留节奏、加点切分和改换和声之间选择。默认改写所有有音符的声部，包含静音轨。取消勾选可保留该轨。点「听原曲」或「听改写」可在同一进度切换。点「换一版」重新生成。采纳后可以一次撤销，直接关闭则不修改作品。</p><p>音符数量没有预设上限，作品保存在当前浏览器，受设备和存储空间限制。全程无需麦克风。</p><p>音色取自 Frank Wen 的 FluidR3 GM 单音采样，采用 MIT 许可。</p></div><button id="tryDemo" class="plain">打开示例</button><button class="primary" id="fresh">新建空白旋律</button>');
+  modal('写一段旋律','<div class="helpText"><p><b>先找音高</b><br>哼出一个音，在「＋」列或右侧空白上下滑动试听，松手记下。已有音符的整列都能点按或上下拖动改音。横向滑动或滚动鼠标滚轮，查看更长的旋律。</p><p><b>再敲节奏</b><br>一音一下。按多久，音就响多久。松手后等一等再敲，下一个音就会晚一点。点「编辑」可以精调音长、停顿或复制这个音。</p><p><b>听一段，改一段</b><br>拖动进度条跳到任意位置，右边的倍速只影响试听。点 BPM 可单独调整节拍器，也可整曲变速。</p><p><b>节拍器</b><br>点速度数字旁的节拍器即可打拍。播放、循环和敲节奏时每四拍强调第一拍，暂停即停。节拍声不会导出。点数字可改 BPM。</p><p><b>推荐速度</b><br>敲完后打开 BPM，按当前声部的起音间隔估算节奏。点「采用推荐」后可带节拍器试听，点「完成」才保存。「保持原速」只换拍线和节拍器，原有音符的时间不变。「整曲变速」会改变实际播放速度。</p><p><b>节拍提示与对齐</b><br>四个圆点按 BPM 轮流亮起，播放时跟随进度。可在「显示」里隐藏。主拍稳定时，智能对齐会保留拍内长短变化。点「对齐节拍」分析当前声部、选段或全部声部，选择网格和力度，或用「手动微调」逐音前后移动。试听两版后点应用，关闭则保持原样。</p><p><b>版本</b><br>点「版本」为现在的作品存一份命名稿。每首作品另保存最近 12 个自动版本，切换前会保留当前稿。版本只在此浏览器内保存。</p><p><b>看谱</b><br>点「03 看谱」为当前声部排谱。吉他和贝斯按标准调弦从上到下排列，第 1 弦最细，0 代表空弦。吉他按 22 品、贝斯按 20 品排指，超出音域可用谱面八度调节。钢琴用高、低音谱表呈现当前旋律。时值近似到十六分音符，延音线连接的是同一个音。点谱面定位，播放时自动翻页。点谱面下方的下载图标可保存完整网页版乐谱，在浏览器中打印或另存为 PDF。</p><p><b>和弦与级数</b><br>根据未静音声部的音高、重拍和时长，每小节给一个参考和弦。可选大调或小调查看级数。调性和八度只影响读谱，和弦不会生成伴奏。</p><p><b>显示内容</b><br>顶部眼睛图标可分别开关乐器、总览、操作提示、谱面标记等。显示偏好保存在当前浏览器。</p><p><b>加一件乐器</b><br>点乐器栏的「＋」加入新乐器。可以复制旋律改出和声，也可以先拖动进度，从那里加入。点名称切换声部，用滑杆调音量，点喇叭静音。「···」可换音色或移除声部。</p><p><b>看合奏</b><br>点「全部声部」，用不同颜色显示各声部实际音高和发声时间。可以直接点另一声部的音切换。再次点击回到单独编辑。</p><p><b>键盘</b><br>上下键试听，回车在末尾加音，左右键选择已有音，删除键删除。空格控制播放，在敲节奏时用空格敲击。用 Shift 加点击选择一段，或直接输入起止编号。Ctrl / ⌘ 加 C、V 可跨声部复制、粘贴。</p><p><b>找灵感</b><br>点「灵感」才会在本机分析当前旋律。可对比原句和示例，或在「随机漫游」中听到喜欢的一段后点「采纳」，再选起止音。保留到作品或复制后再关闭窗口。</p><p><b>全曲改写</b><br>点「灵感」里的「全曲改写」，在保留节奏、加点切分和改换和声之间选择。默认改写所有有音符的声部，包含静音轨。取消勾选可保留该轨。点「听原曲」或「听改写」可在同一进度切换。点「换一版」重新生成。采纳后可以一次撤销，直接关闭则不修改作品。</p><p>音符数量没有预设上限，作品保存在当前浏览器，受设备和存储空间限制。全程无需麦克风。</p><p>音色取自 Frank Wen 的 FluidR3 GM 单音采样，采用 MIT 许可。</p></div><button id="tryDemo" class="plain">打开示例</button><button class="primary" id="fresh">新建空白旋律</button>');
   bind('tryDemo',()=>{close();changeTrack(example)});bind('fresh',()=>{close();blank()});
 });
 document.addEventListener('keydown',e=>{
