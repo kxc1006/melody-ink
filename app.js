@@ -1,6 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id), bind=(id,fn)=>$(id).addEventListener('click',fn);
 const icons={
+  book:'M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21',
   history:'M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v5l4 2',
   align:'M4 4v16M12 4v16M20 4v16M4 8h5v2H4zM12 15h5v2h-5z',
   eye:'M2 12Q12 -3 22 12Q12 27 2 12ZM8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0',
@@ -72,7 +73,8 @@ example.parts.push({...newPart('bass'),volume:.66,notes:[0,2,4,6,7].map((i,k,ids
   const span=demo.notes.slice(i,ids[k+1]??demo.notes.length).reduce((t,n)=>t+n.span,0);
   return {p:demo.notes[i].p,span,len:span*.73};
 })});
-let shelf=[],song,track,showNames=false,localOK=true;
+let inTutorial=false;
+let shelf=[],song,track,showNames=true,localOK=true;
 function freshTitle(){
   let n=1;
   const prefix=tr('旋律 ','Melody ');
@@ -86,7 +88,7 @@ try{
   const lib=JSON.parse(localStorage.getItem(KEY)||localStorage.getItem(STORE)||'{}');
   if(Array.isArray(lib.shelf))shelf=lib.shelf.map(convert);
   song=copy(shelf.find(x=>x.id===lib.active)||freshMelody());
-  showNames=!!lib.names;
+  showNames=lib.names??true;
 }catch{song=freshMelody();localOK=false}
 // An invitation starts on a blank drum part, leaving saved songs intact.
 // Once edited, reopening this tab should restore the new project.
@@ -110,14 +112,17 @@ const isStack=()=>together()&&mode==='find';
 const suffix=(i)=>fmt(i+1)+' '+toneNames[song.parts[i].tone];
 const noteCount=s=>s.parts.reduce((sum,t)=>sum+partCount(t),0);
 function notice(t){
+  if(inTutorial)return;
   clearTimeout(toastTimer);$('message').textContent=t;$('message').classList.add('show');
   toastTimer=setTimeout(()=>$('message').classList.remove('show'),2350);
 }
 function storeLocally(){
+  if(inTutorial)return;
   try{localStorage.setItem(KEY,JSON.stringify({shelf,active:song.id,names:showNames}));localOK=true}
   catch{if(localOK)notice(tr('本机空间不足，请导出保存','Storage full. Export a copy to keep your work.'));localOK=false}
 }
 function save(){
+  if(inTutorial)return;
   if(padEntry||blankEntry){
     padEntry=blankEntry=false;
     try{
@@ -165,6 +170,7 @@ function ownProject(){
 // Automatic version labels are stable IDs. Versions.list localizes them on read.
 let historyWarning=false;
 function checkpoint(before,what){
+  if(inTutorial)return;
   if(!noteCount(before)&&!what)return;
   const result=Versions.save(before,what||'编辑前');
   if(!result.ok&&!historyWarning){
@@ -232,8 +238,8 @@ function wave(active=0){
 wave();
 // Display preferences are local to the device and never change the composition.
 const viewChoices=[
-  ['mast','大标题与波形',true,'Title and waveform'],['guide','操作提示',true,'Tips'],['mixer','乐器与音量',true,'Instruments and volume'],['clips','选段与剪贴板',true,'Selection and clipboard'],
-  ['pulse','节拍小圆点',true,'Beat dots'],['overview','全曲总览',true,'Song overview'],['names','音高画布音名',false,'Note names'],
+  ['mast','波形图',true,'Waveform'],['guide','操作提示',true,'Tips'],['mixer','乐器与音量',true,'Instruments and volume'],['clips','选段与剪贴板',true,'Selection and clipboard'],
+  ['pulse','节拍小圆点',true,'Beat dots'],['overview','全曲总览',true,'Song overview'],['names','音高画布音名',true,'Note names'],
   ['chords','和弦建议',true,'Chord suggestions'],['degrees','和弦级数',true,'Roman numerals'],['numbers','弦号',true,'String numbers'],['rhythm','弦谱节奏',true,'Rhythm in tab'],
   ['cursor','播放指针',true,'Playhead']
 ];
@@ -242,6 +248,7 @@ const view={};
 try{Object.assign(view,JSON.parse(localStorage.getItem(viewKey)||'{}'))}catch{}
 for(const [id,,initial] of viewChoices)if(typeof view[id]!=='boolean')view[id]=initial;
 view.names=showNames;
+let phraseOpen=false;
 const field=$('visibility');
 $('visChoices').innerHTML=viewChoices.map(([id])=>(id==='chords'?'<b id="scoreOptions"></b>':'')+
   '<label><span id="viewName-'+id+'"></span><input type="checkbox" role="switch" id="view-'+id+'"></label>').join('');
@@ -252,11 +259,18 @@ function updateView(persist=false){
   document.querySelector('.mast').hidden=!view.mast;
   $('guide').hidden=!view.guide;
   $('mixer').hidden=!view.mixer;
-  $('overview').hidden=!view.overview;
+  const any=totalTime>0;
+  $('work').classList.toggle('empty',!any);
+  $('work').classList.toggle('drumming',isDrum());
+  $('overview').hidden=!view.overview||!any||inTutorial;
+  $('phrases').hidden=!view.clips||reading||(!any&&!stash.length);
+  $('phrases').disabled=!!record;
+  $('phrases').setAttribute('aria-expanded',String(phraseOpen));
+  const hidePhrase=$('phrases').hidden||!phraseOpen;
   $('beatPulse').hidden=!view.pulse;
-  $('clips').hidden=!view.clips||reading;
+  $('clips').hidden=hidePhrase;
   $('desk').classList.toggle('withoutMixer',!view.mixer);
-  $('desk').classList.toggle('withoutClips',!view.clips||reading);
+  $('desk').classList.toggle('withoutClips',hidePhrase);
   $('work').classList.toggle('reading',reading);
   $('work').classList.toggle('noPointer',!view.cursor);
   $('work').classList.toggle('noGuide',!view.guide);
@@ -270,6 +284,26 @@ function popView(show){
   $('display').setAttribute('aria-expanded',show);
 }
 bind('display',()=>popView(field.hidden));
+bind('phrases',()=>{
+  phraseOpen=!phraseOpen;
+  if(!phraseOpen)range=null;
+  render();
+  if(phraseOpen)$('clips').scrollIntoView({block:'nearest'});
+});
+function showFiles(open){
+  $('files').classList.toggle('open',open);
+  $('moreFiles').setAttribute('aria-expanded',String(open));
+  if(!open)popView(false);
+}
+bind('moreFiles',()=>showFiles(!$('files').classList.contains('open')));
+for(const type of ['pointerdown','focusin'])document.addEventListener(type,event=>{
+  if(!event.target.closest('#files,#moreFiles'))showFiles(false);
+});
+$('files').addEventListener('click',e=>{if(!e.target.closest('.views'))showFiles(false)});
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||!$('files').classList.contains('open'))return;
+  showFiles(false);$('moreFiles').focus();
+});
 bind('restoreView',()=>{
   for(const [id,,init] of viewChoices)view[id]=init;
   showNames=view.names;updateView(true);
@@ -490,14 +524,14 @@ function panel(){
   $('surface').hidden=reading;$('sheet').hidden=!reading;
   $('read').setAttribute('aria-pressed',reading);
   $('read').disabled=!!record;
-  $('stack').hidden=reading;
+  $('stack').hidden=reading||song.parts.length<2;
   $('idea').hidden=reading;
   $('clear').hidden=reading;
   document.querySelector('.tools').hidden=reading;
 
   const notes=track.notes,has=notes.length>0,pitch=mode==='find',busy=!!record;
   $('align').disabled=busy||!totalTime;
-  $('align').hidden=reading;
+  $('align').hidden=reading||!totalTime;
   $('history').disabled=busy;
   syncPulse();
   $('name').textContent=song.title+(isDemo()?tr(' · 示例',' · Demo'):'');
@@ -511,8 +545,8 @@ function panel(){
   $('find').setAttribute('aria-pressed',pitch);$('beat').setAttribute('aria-pressed',mode==='beat');
   $('settings').hidden=!pitch;$('rhythm').hidden=pitch;
   $('graph').style.cursor=pitch?'crosshair':'default';
-  $('headline').innerHTML=pitch?tr('上下滑动找音，<em>松手记下。</em>','Slide to find a pitch. <em>Release to add it.</em>'):tr('跟着心里的旋律，<em>敲出节奏。</em>','Hear the melody. <em>Tap the rhythm.</em>');
-  $('guide').textContent=pitch?(has?tr('整列改音，末尾加音，左右滑动。','Drag in a column to edit. Add notes at the end. Swipe to scroll.'):tr('越往上音越高，慢慢试就好。','Slide up for a higher note, down for a lower one.')):(busy?tr('继续，按多久就响多久。','Keep tapping. Hold for longer notes.'):tapped?tr('已记下节奏，可试听或重新敲一遍。','Rhythm saved. Play it back or tap it again.'):tr('每次按下弹一个音，按多久就响多久。','Tap once per note. Hold for longer notes.'));
+  $('headline').innerHTML=pitch?tr('上下滑动找音，<em>松手记下。</em>','Slide to find a note. <em>Lift to keep it.</em>'):tr('跟着旋律，<em>敲出节奏。</em>','Feel the beat. <em>Tap it out.</em>');
+  $('guide').textContent=pitch?(has?tr('拖动已有音符改音，在右侧空白处加音。','Drag in a column to edit. Add notes at the end. Swipe to scroll.'):tr('向上音更高，向下音更低。','Slide up for a higher note, down for a lower one.')):(busy?tr('继续，按多久就响多久。','Keep tapping. Hold for longer notes.'):tapped?tr('已记下节奏，可试听或重新敲一遍。','Rhythm saved. Play it back or tap it again.'):tr('每次按下弹一个音，按多久就响多久。','Tap once per note. Hold for longer notes.'));
   if(!busy&&tapped&&mode==='beat'){
     const hint=pulseHint();
     if(hint)$('guide').textContent=hint.bpm===song.bpm?tr('节拍器已接近你的速度。','The metronome matches your tempo.'):tr('推荐 '+hint.bpm+' BPM，点速度可试听。','Try '+hint.bpm+' BPM. Tap the tempo to preview.');
@@ -537,7 +571,7 @@ function panel(){
   }
   for(const id of ['addPart','tempo','rate'])$(id).disabled=busy;
   if((track.muted||!track.volume)&&!busy)$('guide').textContent=tr('当前声部已静音，可在乐器栏恢复。','This part is muted. Turn it back on in Instruments.');
-  $('save').textContent=!localOK?tr('仅本次可用','Session only'):isDemo()?tr('示例可编辑','Editable demo'):!shelf.some(x=>x.id===song.id)?tr('编辑后自动保存','Autosaves on edit'):tr('已存至本机','Saved locally');
+  $('save').textContent=inTutorial?tr('练习，不会保存','Practice only'):!localOK?tr('仅本次可用','Session only'):isDemo()?tr('示例可编辑','Editable demo'):!shelf.some(x=>x.id===song.id)?tr('编辑后自动保存','Autosaves on edit'):tr('已存至本机','Saved locally');
   updateStart(busy);
   DrumEditor.panel();
   if(reading)showSheet();
@@ -569,9 +603,9 @@ function drawGraph(){
   const rows=drag?drag.rows:useRows();
   const top=pitch?Math.min(26,h*.09):12,bottom=h-(pitch?40:26);
   const dy=(bottom-top)/(rows.length-1);
-  const left=pitch?(showNames?44:small?tr(27,36):40):8;
+  const left=pitch?(showNames?(small?37:46):small?tr(27,36):40):8;
   const right=w-(small?4:11);
-  const cap=pitch?clamp(Math.floor((right-left)/(small?31:74)),6,12):clamp(Math.floor(w/50),6,14);
+  const cap=pitch?clamp(Math.floor((right-left)/(small?38:80)),6,14):clamp(Math.floor(w/50),6,14);
   const extent=pitch?Math.max(cap,track.notes.length+1):Math.max(1,times.at(-1)-times[0]);
   const windowWidth=Math.min(cap,extent),dx=(right-left)/windowWidth,max=extent-windowWidth;
   const at=i=>pitch?i:times[i]-times[0];
@@ -630,7 +664,7 @@ function drawGraph(){
     const d=points.map((q,i)=>(i?'L':'M')+q.x+','+q.y).join(' ');
     add('<path d="'+d+'" stroke="#8d7e69" fill="none" stroke-width="1.35" stroke-dasharray="4 4"/>');
   }
-  const baseR=clamp(dx*.20,6.8,10.5);
+  const baseR=clamp(dx*.205,7.5,11);
   points.forEach(q=>{
     const hot=q.i===active,c=hot?red:ink;
     if(pitch){
@@ -1148,6 +1182,7 @@ function showClip(){
 }
 function setRange(a,b){
   const n=track.notes.length;if(!n)return;
+  if(view.clips&&!phraseOpen){phraseOpen=true;updateView()}
   a=clamp(Math.round(a)||0,0,n-1);b=clamp(Math.round(b)||0,0,n-1);
   range=[Math.min(a,b),Math.max(a,b)];selected=b;reveal(b);showClip();draw();
 }
@@ -2529,8 +2564,10 @@ bind('help',()=>{
        '<b>Read the score</b><br>Open Score for the current part. Guitar and bass tabs use standard tuning. The top line is the thinnest string, and 0 means an open string. Fingerings span 22 frets on guitar and 20 on bass. Shift the displayed octave for notes outside that range. Piano uses treble and bass staves. Timing rounds to the nearest sixteenth note. A tie means to hold the same note. Tap the score to seek. Pages turn automatically. Download the full score as a web page to print or save as PDF.'),
     tr('<b>和弦与级数</b><br>根据未静音声部的音高、重拍和时长，每小节给一个参考和弦。可选大调或小调查看级数。调性和八度只影响读谱，和弦不会生成伴奏。',
        '<b>Chords and scale degrees</b><br>Each bar has a suggested chord based on the pitches, accents and note lengths of audible parts. Choose a major or minor key to see scale degrees. Key and octave settings affect only the score. Chord labels do not add accompaniment.'),
-    tr('<b>显示内容与语言</b><br>顶部眼睛图标可分别开关乐器、总览、操作提示、谱面标记等。点顶部的 EN 切换为英文。显示与语言偏好保存在当前浏览器。',
-       '<b>Display and language</b><br>Use the eye icon to show or hide instruments, the overview, tips and score markings. Use the language button in the top bar to switch between English and Simplified Chinese. This browser remembers your preferences.'),
+    tr('<b>互动教程</b><br>点顶部的「教程」，跟着亮起的区域试写、敲节奏和看谱。选中架子鼓时会进入录鼓教学。练习结束可以点「再看一遍」，退出后回到原作品。点「选段」打开复制和粘贴工具。',
+       '<b>Interactive tutorial</b><br>Open Tutorial at the top and follow the highlighted controls. Choose a drum part for the recording lesson. Replay repeats the exercise. Exit tutorial returns you to your project. Use Phrase for selection, copy and paste.'),
+    tr('<b>显示内容与语言</b><br>「显示」可开关乐器、总览、操作提示和谱面标记。手机上先点右上角的「···」。点顶部的 EN 切换为英文。显示与语言偏好保存在当前浏览器。',
+       '<b>Display and language</b><br>Open Display to choose instruments, the overview, tips and score markings. On small screens, tap ··· at the top first. Use the language button in the top bar to switch between English and Simplified Chinese. This browser remembers your preferences.'),
     tr('<b>加一件乐器</b><br>点乐器栏的「＋」加入新乐器。可以复制旋律改出和声，也可以先拖动进度，从那里加入。点名称切换声部，用滑杆调音量，点喇叭静音。「···」可换音色或移除声部。',
        '<b>Add an instrument</b><br>Tap + in the instrument panel. Copy the melody to build a harmony, or drag the playhead first to start the new part there. Tap a name to select that part. Drag its volume slider or tap the speaker to mute. Open the three-dot menu to change instruments or remove a part.'),
     tr('<b>架子鼓</b><br>点乐器栏的「＋」，选「架子鼓」。点行名试听，点格子添加或取消鼓点。同列可以叠加不同鼓声。点「全部 14 行」找脚踩镲、军鼓幽灵音等奏法。开启「重音」或按住 Shift 点格子，只改变这一下的力度。「打击垫」默认试打。点「录制」后预备四拍，从当前小节开始。循环叠录可逐圈加鼓点。关闭「自动对齐」可保留实际敲击时间。「停止录制」后在网格修改，或点「全轨对齐」将鼓点放到最近的十六分音符。空格停止，Esc 放弃。鼓谱上带圈的鼓点是重音。',
@@ -2562,7 +2599,7 @@ document.addEventListener('keydown',e=>{
   }
   if(e.key==='Escape'){quietPractice();stop();cancelTap();render();return}
   if(e.key===' '){
-    if(e.target.tagName==='BUTTON'&&e.target!==tap&&e.target.matches(':focus-visible')&&(mode!=='beat'||isDrum()||e.target.id==='language')&&!e.target.classList.contains('bar'))return;
+    if(e.target.tagName==='BUTTON'&&e.target!==tap&&e.target.matches(':focus-visible')&&(mode!=='beat'||isDrum()||['language','quickGuide','moreFiles'].includes(e.target.id))&&!e.target.classList.contains('bar'))return;
     e.preventDefault();if(!e.repeat){if(mode==='beat'&&!isDrum())tapBegin('kbd');else play()}return
   }
   if(isDrum()&&mode!=='read'&&!e.ctrlKey&&!e.metaKey)return DrumEditor.onKey(e);
@@ -2599,12 +2636,6 @@ window.addEventListener('pagehide',()=>{suspend();stopRandom();if(randomSession)
 window.addEventListener('blur',suspend);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
 new ResizeObserver(()=>{if(!drag){reveal(record?.i??(playing>=0?playing:selected));draw()}}).observe(graph);
-// Keep the tutorial on the canvas. Opening it never edits or plays a score.
-function setGuide(open){
-  $('firstPhrase').hidden=!open;
-  $('quickGuide').setAttribute('aria-expanded',String(open));
-  if(!open && entryParams.has('guide'))removeEntry('guide');
-}
 function removeEntry(name){
   try{
     const url=new URL(location.href);
@@ -2613,21 +2644,13 @@ function removeEntry(name){
   }catch{}
 }
 function updateStart(busy){
+  const home=totalTime&&view.mixer?$('mixer'):$('editor');
+  if($('quickStart').parentNode!==home)home.append($('quickStart'));
   $('quickStart').inert=busy||DrumRecorder.active();
-  $('noteGuide').hidden=isDrum();
-  $('padGuide').hidden=!isDrum();
+  $('quickGuide').disabled=busy;
   $('quickDemo').hidden=isDemo();
-  $('lessonPlay').disabled=!totalTime;
-  $('tryPlay').textContent=running?tr('暂停','Pause'):tr('播放','Play');
 }
-bind('quickGuide',()=>setGuide($('firstPhrase').hidden));
-bind('endGuide',()=>{setGuide(false);$('quickGuide').focus()});
 bind('quickDemo',()=>{if(!record&&!drag)changeTrack(example)});
-bind('tryPitch',()=>modeTo('find'));
-bind('tryTap',()=>modeTo('beat'));
-bind('tryPads',()=>modeTo('beat'));
-bind('tryGrid',()=>modeTo('find'));
-bind('lessonPlay',play);
 bind('testSound',async()=>{
   if(record||drag)return;
   const button=$('testSound');
@@ -2639,7 +2662,7 @@ bind('testSound',async()=>{
   $('soundFail').hidden=sent;
 });
 bind('endCheck',()=>{$('audioCheck').hidden=true;$('testSound').focus()});
-setGuide(entryParams.get('guide')==='1');
+
 // A small synth is available before the melodic samples finish downloading.
 const samples=$('sampleBank');
 function bankStatus(){

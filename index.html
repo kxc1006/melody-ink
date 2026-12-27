@@ -18,7 +18,10 @@
   <div class="identity"><img src="./mark.svg" width="30" height="30" alt=""><b data-zh="音迹">Melody Ink</b></div>
   <button id="rename" title="Rename song" data-zh-title="修改曲名"><span id="name"></span><i data-icon="pencil"></i></button>
   <nav aria-label="Song controls" data-zh-aria-label="乐曲管理">
+    <button id="quickGuide" aria-controls="lesson" aria-expanded="false" data-zh="教程"><i data-icon="book"></i>Tutorial</button>
     <button id="language" type="button" lang="zh-CN" aria-label="Switch to Simplified Chinese" title="Switch to Simplified Chinese">中文</button>
+    <button id="moreFiles" aria-label="More options" data-zh-aria-label="更多选项" aria-expanded="false" aria-controls="files"><i data-icon="more"></i></button>
+    <div id="files">
     <div class="views">
       <button id="display" aria-expanded="false" aria-controls="visibility" aria-label="Display options" data-zh-aria-label="显示内容" title="Choose what to show" data-zh-title="选择显示内容"><i data-icon="eye"></i><span data-zh="显示">Display</span></button>
       <div id="visibility" hidden>
@@ -26,63 +29,35 @@
         <div id="visChoices"></div>
       </div>
     </div>
+    <button id="history" title="Listen to, save or restore versions" data-zh-title="试听、保存或切换作品版本" data-zh="版本"><i data-icon="history"></i>Versions</button>
     <button id="create" title="Start a new song" data-zh-title="新建空白旋律" aria-label="New" data-zh-aria-label="新建"><i data-icon="plus"></i><span data-zh="新建">New</span></button>
     <button id="folder" title="My projects" data-zh-title="我的作品" aria-label="Projects" data-zh-aria-label="作品"><i data-icon="folder"></i><span data-zh="作品">Projects</span></button>
     <button id="export" title="Export MIDI or audio" data-zh-title="导出 MIDI 或音频" aria-label="Export" data-zh-aria-label="导出"><i data-icon="down"></i><span data-zh="导出">Export</span></button>
+    </div>
   </nav>
 </header>
 <main>
-  <div class="mast">
-    <svg viewBox="0 0 522 100" class="masttype" role="img" aria-label="Melody Ink"><text x="0" y="94" textLength="348" lengthAdjust="spacingAndGlyphs">MELODY</text><text x="372" y="94" textLength="150" lengthAdjust="spacingAndGlyphs">INK</text></svg>
-    <svg aria-hidden="true" id="wave" viewBox="0 0 420 130" preserveAspectRatio="none"></svg>
-  </div>
-  <div class="directions">
+  <section id="work">
+   <div class="headlineRow">
+    <h1 id="headline"></h1>
+    <div class="signal">
+     <div class="mast"><svg aria-hidden="true" id="wave" viewBox="0 0 420 130" preserveAspectRatio="none"></svg></div>
+     <div id="beatPulse" role="img" aria-label="Four-beat indicator" data-zh-aria-label="四拍提示">
+      <span>4/4</span><div id="beatDots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+     </div>
+    </div>
+   </div>
+   <div class="directions">
    <div id="modes" role="group" aria-label="Editing modes" data-zh-aria-label="创作步骤">
     <button id="find" aria-pressed="true" data-zh="找音高"><span>01</span>Pitch</button>
     <button id="beat" aria-pressed="false" data-zh="敲节奏"><span>02</span>Rhythm</button>
     <button id="read" aria-pressed="false" data-zh="看谱"><span>03</span>Score</button>
    </div>
    <div class="sound">
-    <button id="idea" title="Explore suggestions and variations" data-zh-title="按需分析与随机旋律" aria-label="Ideas" data-zh-aria-label="灵感"><i data-icon="idea"></i><span data-zh="灵感">Ideas</span></button>
-    <button id="stack" title="Show all parts at their actual pitches and times" data-zh-title="将所有声部按实际音高和时间叠在同一张画布上" aria-pressed="false" aria-label="Show all parts" data-zh-aria-label="显示全部声部"><i data-icon="layers"></i><span data-zh="全部声部">All parts</span></button>
     <button id="clicker" title="Turn on the metronome" data-zh-title="开启节拍器" aria-label="Metronome" data-zh-aria-label="节拍器" aria-pressed="false"><i data-icon="metro"></i><span data-zh="节拍器">Metronome</span><b id="beatNo" aria-hidden="true"></b></button>
     <button id="tempo" aria-label="Adjust tempo" data-zh-aria-label="调整速度"><span id="bpm">96</span><span class="bpm">BPM</span></button>
    </div>
   </div>
-  <section id="work">
-   <div class="intro">
-    <div><h1 id="headline"></h1><p id="guide"></p></div>
-    <button id="settings"><i data-icon="tune"></i><span id="modeLabel">Natural</span><i data-icon="chevron"></i></button>
-    <button id="abort" hidden data-zh="取消重敲">Cancel</button>
-   </div>
-   <div id="quickStart">
-    <div class="startActions">
-     <button id="testSound" data-zh="试音"><i data-icon="speaker"></i>Test sound</button>
-     <button id="quickGuide" aria-controls="firstPhrase" aria-expanded="false" data-zh="三步上手"><i data-icon="question"></i>Quick start</button>
-     <button id="quickDemo" data-zh="打开示例">Open demo</button>
-     <small id="bankLoading" data-zh="音色加载中，可先试音">Loading samples. You can play now.</small>
-     <small id="bankError" hidden data-zh="暂用合成音色，联网后刷新可重试">Using synth sounds. Reload when online to retry.</small>
-    </div>
-    <div id="audioCheck" role="status" hidden>
-     <div><strong id="soundSent" data-zh="听到一个音了吗？">Did you hear a note?</strong>
-      <strong id="soundFail" hidden data-zh="声音还没启动，请再点一次试音。">Audio paused. Tap Test sound again.</strong>
-      <span data-zh="没听到？调高媒体音量，关闭 iPhone 静音，检查蓝牙输出，再点试音。">If silent, raise media volume, turn off iPhone Silent Mode, check Bluetooth output and retry.</span>
-     </div>
-     <button id="endCheck" aria-label="Dismiss audio tips" data-zh-aria-label="关闭试音提示">×</button>
-    </div>
-    <div id="firstPhrase" hidden>
-     <div class="lessons" id="noteGuide">
-      <div><button id="tryPitch" data-zh="找音高"><b>01</b>Pitch</button><p data-zh="在空白处上下滑，松手记一个音。再往右加两个音。">Slide to find a note. Release, then add two more to its right.</p></div>
-      <div><button id="tryTap" data-zh="敲节奏"><b>02</b>Rhythm</button><p data-zh="点「敲节奏」，每个音敲一下。试试两短一长。">Tap once per note. Try two short taps and a long press.</p></div>
-     </div>
-     <div class="lessons" id="padGuide" hidden>
-      <div><button id="tryPads" data-zh="打击垫"><b>01</b>Pads</button><p data-zh="先试打底鼓和军鼓。点录制，数四拍后开始敲。">Try the kick and snare. Press Record, count four clicks, then start tapping.</p></div>
-      <div><button id="tryGrid" data-zh="鼓点网格"><b>02</b>Drum grid</button><p data-zh="停下录制。点亮格删掉错拍，点空格补上鼓点。">Stop recording. Tap a lit cell to erase a hit, or an empty one to add it.</p></div>
-     </div>
-     <div><button id="lessonPlay"><b>03</b><span id="tryPlay" data-zh="播放">Play</span></button><p data-zh="听听效果。点乐器栏的「＋」，加一条贝斯或鼓轨。">Listen back. Use + in Parts to add bass or drums.</p></div>
-     <button id="endGuide" aria-label="Close quick start" data-zh-aria-label="关闭教程">×</button>
-    </div>
-   </div>
    <div id="desk">
     <aside id="mixer" aria-label="Instruments and volume" data-zh-aria-label="乐器与音量">
      <div class="mixTitle">
@@ -93,11 +68,13 @@
     </aside>
     <div id="editor">
     <div id="timingBar">
-     <div id="beatPulse" role="img" aria-label="Four-beat indicator" data-zh-aria-label="四拍提示">
-      <span>4/4</span><div id="beatDots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-     </div>
+     <button id="settings"><i data-icon="tune"></i><span id="modeLabel">Natural</span><i data-icon="chevron"></i></button>
+     <button id="abort" hidden data-zh="取消重敲">Cancel</button>
+     <div class="spacer"></div>
+     <button id="stack" title="Show all parts at their actual pitches and times" data-zh-title="将所有声部按实际音高和时间叠在同一张画布上" aria-pressed="false" aria-label="Show all parts" data-zh-aria-label="显示全部声部"><i data-icon="layers"></i><span data-zh="全部声部">All parts</span></button>
+     <button id="idea" title="Explore suggestions and variations" data-zh-title="按需分析与随机旋律" aria-label="Ideas" data-zh-aria-label="灵感"><i data-icon="idea"></i><span data-zh="灵感">Ideas</span></button>
+     <button id="phrases" aria-expanded="false" aria-controls="clips" data-zh="选段"><i data-icon="copy"></i>Phrase</button>
      <button id="align" title="Align notes automatically or by hand" data-zh-title="智能对齐或手动调整音符的起点" data-zh="对齐节拍"><i data-icon="align"></i>Align</button>
-     <button id="history" title="Listen to, save or restore versions" data-zh-title="试听、保存或切换作品版本" data-zh="版本"><i data-icon="history"></i>Versions</button>
     </div>
     <section id="drumPanel" hidden aria-label="Drum kit" data-zh-aria-label="架子鼓">
      <div id="kitTools">
@@ -137,7 +114,7 @@
     <div id="surface">
     <div id="graph" role="application" tabindex="0" aria-label="Pitch editor. Use up and down to find a note, Enter to add, left and right to select and Delete to remove." data-zh-aria-label="音高画布。按上下方向键找音，回车加入；左右选择音符，删除键删除。">
       <svg id="score" aria-hidden="true"></svg>
-      <div id="blank" hidden><i data-icon="finger"></i><span data-zh="按住这里，试试第一个音">Hold to find a note</span></div>
+      <div id="blank" hidden><i data-icon="finger"></i><span data-zh="按住这里，试试第一个音">Hold to find your first note</span></div>
       <span id="feedback" hidden></span>
     </div>
     <div id="rhythm" hidden>
@@ -166,6 +143,7 @@
     <span id="sheetPage"></span>
     <button id="sheetNext" aria-label="Next page" data-zh-aria-label="下一页谱"><i data-icon="next"></i></button></div></div>
    </section>
+   <p id="guide"></p>
    <div id="navline">
     <output id="now">00:00</output><input id="seek" type="range" min="0" step="any" value="0" aria-label="Seek" data-zh-aria-label="拖动播放进度">
     <span id="elapsed"></span>
@@ -184,6 +162,21 @@
      <span class="divider"></span>
      <button id="edit" aria-label="Edit selected note" data-zh-aria-label="编辑选中的音符" title="Adjust selected note" data-zh-title="调整选中的音"><i data-icon="note"></i><span data-zh="编辑">Edit</span></button>
      <button id="remove" aria-label="Delete selected note" data-zh-aria-label="删除选中的音" title="Delete selected note" data-zh-title="删除选中的音"><i data-icon="erase"></i><span data-zh="删除">Delete</span></button>
+    </div>
+   </div>
+   <div id="quickStart">
+    <div class="startActions">
+     <button id="testSound" data-zh="试音"><i data-icon="speaker"></i>Test sound</button>
+     <button id="quickDemo" data-zh="打开示例">Open demo</button>
+     <small id="bankLoading" data-zh="音色加载中，可先试音">Loading samples. You can play now.</small>
+     <small id="bankError" hidden data-zh="暂用合成音色，联网后刷新可重试">Using synth sounds. Reload when online to retry.</small>
+    </div>
+    <div id="audioCheck" role="status" hidden>
+     <div><strong id="soundSent" data-zh="听到一个音了吗？">Did you hear a note?</strong>
+      <strong id="soundFail" hidden data-zh="声音还没启动，请再点一次试音。">Audio paused. Tap Test sound again.</strong>
+      <span data-zh="没听到？调高媒体音量，关闭 iPhone 静音，检查蓝牙输出，再点试音。">If silent, raise media volume, turn off iPhone Silent Mode, check Bluetooth output and retry.</span>
+     </div>
+     <button id="endCheck" aria-label="Dismiss audio tips" data-zh-aria-label="关闭试音提示">×</button>
     </div>
    </div>
     </div>
@@ -211,6 +204,20 @@
   <div><button id="resetBeats" hidden data-zh="恢复等拍">Reset rhythm</button><button id="clear">Clear</button><button id="help" aria-label="Help" data-zh-aria-label="使用说明"><i data-icon="question"></i><span data-zh="使用说明">Help</span></button></div>
 </footer>
 </div>
+<aside id="lesson" aria-label="Interactive tutorial" data-zh-aria-label="互动教程" hidden>
+  <div id="spot" aria-hidden="true"></div>
+  <div id="coach">
+    <div class="lessonTop">
+      <span id="lessonStep"></span>
+      <button id="endGuide" data-zh="退出教程">Exit tutorial</button>
+    </div>
+    <div aria-live="polite" aria-atomic="true"><h2 id="lessonTitle"></h2><p id="lessonText"></p></div>
+    <div id="lessonFinish" hidden>
+      <button id="replayGuide" data-zh="再看一遍"><i data-icon="loop"></i>Replay</button>
+      <button id="finishGuide" data-zh="退出教程">Exit tutorial</button>
+    </div>
+  </div>
+</aside>
 <dialog id="modal" aria-labelledby="dialogTitle"><div class="dialogHead"><h2 id="dialogTitle"></h2><button id="close" aria-label="Close" data-zh-aria-label="关闭"><i data-icon="close"></i></button></div><div id="box"></div></dialog>
 <div id="message" role="status" aria-live="polite"></div>
 <script src="i18n.js"></script>
@@ -230,4 +237,5 @@
 <script src="drum-editor.js"></script>
 <script id="sampleBank" async src="bank.js"></script>
 <script src="app.js"></script>
+<script src="tutorial.js"></script>
 </body></html>

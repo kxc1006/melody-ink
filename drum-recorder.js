@@ -164,5 +164,5 @@ const DrumRecorder = (() => {
       }
     },true);
   }
-  return {active,panel,setup,time,strike,finish,resting};
+  return {active,panel,setup,time,strike,finish,resting,hitCount:()=>take?.hitCount||0};
 })();

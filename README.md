@@ -1,6 +1,6 @@
 # Melody Ink
 
-[Open the editor](https://kxc1006.github.io/melody-ink/) · [Quick start](https://kxc1006.github.io/melody-ink/?lang=en&guide=1) · [Alternate editor](https://melody-ink-h7r4.sleekoriole33.chatgpt.site/?lang=en) · [Play the drum pads](https://kxc1006.github.io/melody-ink/?play=drums&lang=en) · [Download v3.7.0](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.7.0.zip) · [Releases](https://github.com/kxc1006/melody-ink/releases) · [Read in Chinese](#chinese)
+[Open the editor](https://kxc1006.github.io/melody-ink/) · [Interactive tutorial](https://kxc1006.github.io/melody-ink/?lang=en&guide=1) · [Alternate editor](https://melody-ink-h7r4.sleekoriole33.chatgpt.site/?lang=en) · [Play the drum pads](https://kxc1006.github.io/melody-ink/?play=drums&lang=en) · [Download v3.7.0](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.7.0.zip) · [Releases](https://github.com/kxc1006/melody-ink/releases) · [Read in Chinese](#chinese)
 
 Melody Ink is a browser-based sketchbook for melodies. Hum a phrase to yourself, slide up or down until you hear each note, then tap the rhythm. Add a bass line and drums, rehearse with a metronome and follow the score as it plays.
 
@@ -10,7 +10,9 @@ Melody Ink runs locally without an account, a microphone or a build step.
 
 ## Start with a blank page
 
-Your first visit opens an empty electric piano part. Tap **Test sound** to hear a single note without adding it to the score. Choose **Quick start** for three steps on the canvas, or **Open demo** to explore a two-part example. The guide also covers drum pads when you select the drum kit.
+Your first visit opens an empty electric piano part. Tap **Test sound** to hear a single note without adding it to the score. Choose **Open demo** to explore a two-part example. On narrow screens, open **···** at the top for projects, display settings, versions and export.
+
+Choose **Tutorial** at the top to write three notes, tap a rhythm, listen back and move the playhead on the score. Each step highlights the control to use. Select a drum part first to [practice recording a beat](https://kxc1006.github.io/melody-ink/?lang=en&play=drums&guide=1). **Replay** repeats the exercise. **Exit tutorial** or Escape returns to the original project. Practice notes stay out of your project, undo history and saved versions.
 
 Return to the same site and browser to resume your last saved project. The alternate site stores its own projects. The [blank link](https://kxc1006.github.io/melody-ink/?start=blank&lang=en) leaves saved projects in **Projects** and starts a new draft.
 
@@ -22,7 +24,7 @@ If an iPhone stays quiet, raise media volume, turn off Silent Mode, check the Bl
 2. **Rhythm** — Tap once for each note. Hold to sustain it and leave a gap before the next press for a rest. The space bar also works.
 3. **Play** — Listen to the parts together. Drag the progress bar or the song overview to jump to a passage. The **0.5×–2×** control changes playback speed only.
 4. **Add a part** — In **Parts**, click **+** and choose one of 14 melodic instruments or the sampled **Drum kit**. Tap a name to switch parts, use the slider for volume, or tap the speaker to mute. **…** changes the instrument or its entry time. **All parts** overlays melodic parts in different colors.
-5. **Reuse a phrase** — Hold Shift and click a second note or enter the first and last note numbers. Use Ctrl or ⌘ with A, C and V to select all, copy and paste. You can paste a melody into another melodic part.
+5. **Reuse a phrase** — Open **Phrase** to enter the first and last note numbers, or hold Shift and click a second note. Use Ctrl or ⌘ with A, C and V to select all, copy and paste. You can paste a melody into another melodic part.
 
 ## Write a drum part
 
@@ -103,11 +105,13 @@ for test in tests/*.cjs; do
 done
 ```
 
+To check the guided practice flow at five screen sizes, open the [tutorial check](http://127.0.0.1:8000/tests/tutorial-check.html) on your local server and click **Check tutorial**. This may play a few notes.
+
 To check sound output, start the local server, open the [audio check](http://127.0.0.1:8000/tests/v3-audio-check.html) and click **Run audio check**. This plays audio.
 
 | Area | Files |
 | --- | --- |
-| Editor and interface | `index.html`, `paper.css`, `i18n.js`, `app.js` |
+| Editor and interface | `index.html`, `paper.css`, `i18n.js`, `app.js`, `tutorial.js` |
 | Tempo, alignment and history | `tempo.js`, `quantize.js`, `versions.js` |
 | Multi-part variations | `variation.js` |
 | Drum grid, score and samples | `drum-kit.js`, `drum-editor.js`, `drum-bank.js` |
@@ -119,6 +123,7 @@ To check sound output, start the local server, open the [audio check](http://127
 
 | Version | Highlights | Source |
 | --- | --- | --- |
+| [v3.8.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.8.0) | Larger canvas, replayable melody and drum tutorials, and isolated practice sessions | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.8.0.zip) |
 | [v3.7.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.7.0) | Blank first project, three-step guide, mobile sound check, audio recovery and background sample loading | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.7.0.zip) |
 | [v3.6.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.6.0) | Live pad recording, loop overdubs, optional timing alignment and grid corrections | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.6.0.zip) |
 | [v3.5.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.5.0) | Sampled drum kit with 14 rows, simultaneous hits, accents and drum scores | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.5.0.zip) |
@@ -141,7 +146,7 @@ Code © 2026 kxc1006, distributed under the [MIT License](LICENSE). Instrument s
 
 ## 简体中文
 
-[打开音迹](https://kxc1006.github.io/melody-ink/?lang=zh) · [三步上手](https://kxc1006.github.io/melody-ink/?lang=zh&guide=1) · [备用网页](https://melody-ink-h7r4.sleekoriole33.chatgpt.site/?lang=zh) · [试打架子鼓](https://kxc1006.github.io/melody-ink/?play=drums&lang=zh) · [下载 v3.7.0](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.7.0.zip) · [历次发布](https://github.com/kxc1006/melody-ink/releases) · [English](#melody-ink)
+[打开音迹](https://kxc1006.github.io/melody-ink/?lang=zh) · [互动教程](https://kxc1006.github.io/melody-ink/?lang=zh&guide=1) · [备用网页](https://melody-ink-h7r4.sleekoriole33.chatgpt.site/?lang=zh) · [试打架子鼓](https://kxc1006.github.io/melody-ink/?play=drums&lang=zh) · [下载 v3.7.0](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.7.0.zip) · [历次发布](https://github.com/kxc1006/melody-ink/releases) · [English](#melody-ink)
 
 音迹是一款在浏览器里写旋律的工具。先哼一遍心里的旋律，上下滑动找到每个音，再把节奏敲出来。你可以配上贝斯和架子鼓，开着节拍器合练，也可以边听边看谱。
 
@@ -151,7 +156,9 @@ Code © 2026 kxc1006, distributed under the [MIT License](LICENSE). Instrument s
 
 ### 从空白开始
 
-首次打开是一条空白电钢琴声部。点「试音」听一个音，试音不会写入作品。点「三步上手」可以跟着画布上的提示操作，也可以点「打开示例」试听两件乐器合奏。切到架子鼓时，教程会介绍打击垫和鼓点网格。
+首次打开是一条空白电钢琴声部。点「试音」听一个音，试音不会写入作品。点「打开示例」可试听两件乐器合奏。手机上的作品、显示、版本和导出等功能收在右上角「···」里。
+
+点顶部的「教程」，跟着亮起的区域写三个音、敲节奏、播放，再点乐谱定位。先选中架子鼓就能[跟着练习录鼓](https://kxc1006.github.io/melody-ink/?lang=zh&play=drums&guide=1)。完成后可点「再看一遍」。随时点「退出教程」或按 Esc 回到原作品。练习不会写入作品、撤销记录或历史版本。
 
 用同一浏览器回到原网址，会恢复上次保存的作品。主站和备用网页的作品各自保存在本机，互不自动同步。[直接新建空白草稿](https://kxc1006.github.io/melody-ink/?start=blank&lang=zh)不会覆盖「作品」中的旧稿。
 
@@ -163,7 +170,7 @@ Code © 2026 kxc1006, distributed under the [MIT License](LICENSE). Instrument s
 2. **02 敲节奏**。每个音敲一下，按住多久就响多久。松手后停一会儿再敲，就能留出休止。电脑上也可以用空格键。
 3. **播放**。拖动进度条或全曲总览，跳到想听的地方。0.5× 到 2× 的倍速只影响试听。
 4. **添加声部**。点乐器栏的「＋」，可选 14 种旋律乐器和一套架子鼓。点乐器名切换声部，拖滑杆调音量，点喇叭静音。「···」可换音色或调整进入时间。点「全部声部」可用不同颜色叠加显示各旋律声部。
-5. **复制乐句**。按住 Shift 点另一个音，或输入起止编号来选段。Ctrl 或 ⌘ 配合 A、C、V 分别用于全选、复制和粘贴，也能在旋律声部之间复制粘贴。
+5. **复制乐句**。点「选段」输入起止编号，或按住 Shift 点另一个音。Ctrl 或 ⌘ 配合 A、C、V 分别用于全选、复制和粘贴，也能在旋律声部之间复制粘贴。
 
 ### 编写鼓点
 
@@ -244,11 +251,13 @@ for test in tests/*.cjs; do
 done
 ```
 
-启动本地服务器后，可打开[音频自检](http://127.0.0.1:8000/tests/v3-audio-check.html)，点「开始自检」。测试会播放声音。
+启动本地服务器后，打开[教程自检](http://127.0.0.1:8000/tests/tutorial-check.html)，点「Check tutorial」可在五种窗口尺寸下检查中英文练习流程。测试时可能会听到几个音。
+
+还可以打开[音频自检](http://127.0.0.1:8000/tests/v3-audio-check.html)，点「开始自检」。测试会播放声音。
 
 | 功能 | 文件 |
 | --- | --- |
-| 编辑器与界面 | `index.html`、`paper.css`、`i18n.js`、`app.js` |
+| 编辑器与界面 | `index.html`、`paper.css`、`i18n.js`、`app.js`、`tutorial.js` |
 | 速度、节拍对齐与版本 | `tempo.js`、`quantize.js`、`versions.js` |
 | 多声部改写 | `variation.js` |
 | 鼓点网格、鼓谱与采样 | `drum-kit.js`、`drum-editor.js`、`drum-bank.js` |
@@ -260,6 +269,7 @@ done
 
 | 版本 | 主要功能 | 源码 |
 | --- | --- | --- |
+| [v3.8.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.8.0) | 画布优先的布局、可重看的旋律与录鼓互动教程、临时练习保护原作品 | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.8.0.zip) |
 | [v3.7.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.7.0) | 空白开场、三步教程、手机试音与音频中断恢复、后台加载旋律音色 | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.7.0.zip) |
 | [v3.6.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.6.0) | 打击垫实时录制、循环叠录、可选自动对齐与网格修正 | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.6.0.zip) |
 | [v3.5.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.5.0) | 架子鼓采样、14 行网格、同时敲击多件鼓镲、重音与鼓谱 | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.5.0.zip) |

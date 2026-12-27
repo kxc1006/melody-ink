@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Melody Ink · Tutorial check</title>
+<style>body{font:15px/1.5 system-ui}iframe{border:1px solid #ddd}pre{white-space:pre-wrap}button{padding:9px}</style>
+<button id="run">Check tutorial</button> May play brief notes. Serve on localhost.
+<pre id="report"></pre>
+<iframe title="Practice"></iframe>
+<script>
+'use strict';
+const frame=document.querySelector('iframe'),run=document.getElementById('run'),report=document.getElementById('report');
+const tick=()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(ok))));
+const check=(pass,reason)=>{if(!pass)throw Error(reason)};
+async function practice(width,height,lang){
+  frame.width=width;frame.height=height;
+  await new Promise(resolve=>{frame.onload=resolve;frame.src='../?start=blank&lang='+lang});
+  const doc=frame.contentDocument,el=id=>doc.getElementById(id);
+  await doc.fonts.ready;
+  const storage=()=>JSON.stringify(Object.entries(localStorage).filter(([k])=>k.startsWith('melodyink.')));
+  const before=storage(),name=el('name').textContent;
+  function fits(){
+    check(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+1,'horizontal overflow');
+    const tip=el('coach').getBoundingClientRect(),area=el('spot').getBoundingClientRect();
+    check(tip.left>=0&&tip.right<=width+1&&tip.top>=0&&tip.bottom<=height+1,'instructions off screen');
+    check(area.top>=-2&&area.bottom<=height+2,'cutout off screen');
+    check(tip.bottom<=area.top||area.bottom<=tip.top,'cutout covered');
+  }
+  const target=()=>doc.querySelector('.lessonTarget');
+  async function verify(id){
+    await tick();
+    const current=target();
+    check(current&&(id==='bar'?current.matches('.bar'):current===el(id)),'expected '+id+', found '+current?.id);
+    fits();
+  }
+  const key=(id,k)=>{for(const type of ['keydown','keyup'])el(id).dispatchEvent(new KeyboardEvent(type,{key:k,bubbles:true,cancelable:true}))};
+  el('quickGuide').click();await verify('graph');
+  el('quickDemo').click();await verify('graph');
+  for(let i=0;i<3;i++){key('graph','ArrowUp');key('graph','Enter');await verify(i<2?'graph':'beat')}
+  el('beat').click();await verify('tap');
+  for(let i=0;i<3;i++){key('tap',' ');await verify(i<2?'tap':'play')}
+  el('play').click();await verify('read');
+  el('read').click();await verify('bar');
+  target().click();await verify('quickGuide');
+  check(!el('lessonFinish').hidden,'missing replay button');
+  el('replayGuide').click();await verify('graph');
+  check(!el('blank').hidden,'stale practice notes');
+  el('endGuide').click();await tick();
+  check(el('lesson').hidden&&!el('blank').hidden&&el('name').textContent===name,'draft not restored');
+  el('quickGuide').click();await verify('graph');
+  key('graph','Enter');await tick();key('graph','Escape');await tick();
+  check(el('lesson').hidden&&!el('blank').hidden&&el('undo').disabled,'incomplete exit');
+  check(before===storage(),'practice wrote to local storage');
+}
+run.onclick=async()=>{
+  report.textContent='';run.disabled=true;
+  for(const [w,h] of [[320,568],[390,844],[744,850],[1024,768],[1366,850]])for(const lang of ['zh','en']){
+    const name=w+' × '+h+' '+lang;
+    try{await practice(w,h,lang);report.textContent+='PASS '+name+'\n'}
+    catch(e){report.textContent+='FAIL '+name+' '+e.message+'\n'}
+  }
+  run.disabled=false;
+};
+</script>
