@@ -8,7 +8,8 @@ const Language = (() => {
 
   // A localized demo link overrides the first view, never the stored preference.
   if (typeof location !== 'undefined' && typeof URLSearchParams !== 'undefined') {
-    const lang = new URLSearchParams(location.search).get('lang');
+    const lang = new URLSearchParams(location.search).get('lang')
+      ?? (document.documentElement.lang === 'zh-CN' ? 'zh' : null);
     if (lang === 'en' || lang === 'zh') english = lang === 'en';
   }
 

@@ -2,6 +2,7 @@
 // State changes, not a sequence of "Next" clicks, determine the next target.
 'use strict';
 const Tutorial=(()=>{
+  const direct = document.documentElement.hasAttribute('data-tutorial');
   const layer=$('lesson'),coach=$('coach'),spot=$('spot'),entry=$('quickGuide');
   let saved=null,target=null,drums=false,played=false,located=false,recordTried=false,frame=0,stepId='',spoken='',lastFocus=null;
   const byKey=(k,col)=>document.querySelector('#kitGrid [data-key="'+k+'"][data-col="'+col+'"]');
@@ -78,6 +79,9 @@ const Tutorial=(()=>{
     $('rate').value=String(rate);$('clicker').setAttribute('aria-pressed',String(metronome));clickLabel();
     inTutorial=false;target=null;hover=-1;follow=null;
     if(entryParams.has('guide'))removeEntry('guide');
+    // Reloading this tab should reopen the editor after exiting a direct
+    // invitation. A new scan gets a new history entry and starts the lesson.
+    if(direct)try{history.replaceState({...history.state,lessonClosed:true},'')}catch{}
     indexNotes();render();$('kitScroll').scrollLeft=saved.kitX;
     entry.focus({preventScroll:true});window.scrollTo(0,saved.pageY);saved=null;
   }
@@ -211,6 +215,7 @@ const Tutorial=(()=>{
   },true);
   for(const id of ['endGuide','finishGuide'])bind(id,exit);
   bind('replayGuide',reset);bind('quickGuide',begin);
-  if(entryParams.get('guide')==='1')begin();
+  const autoStart = direct && !entryParams.has('guide') && !history.state?.lessonClosed;
+  if(entryParams.get('guide')==='1'||autoStart)begin();
   return {begin,exit};
 })();

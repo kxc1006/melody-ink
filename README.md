@@ -1,6 +1,6 @@
 # Melody Ink
 
-[Open the editor](https://kxc1006.github.io/melody-ink/) · [Interactive tutorial](https://kxc1006.github.io/melody-ink/?lang=en&guide=1) · [Alternate editor](https://melody-ink-h7r4.sleekoriole33.chatgpt.site/?lang=en) · [Play the drum pads](https://kxc1006.github.io/melody-ink/?play=drums&lang=en) · [Download v3.7.0](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.7.0.zip) · [Releases](https://github.com/kxc1006/melody-ink/releases) · [Read in Chinese](#chinese)
+[Open the editor](https://kxc1006.github.io/melody-ink/) · [Interactive tutorial](https://kxc1006.github.io/melody-ink/?lang=en&guide=1) · [Alternate editor](https://melody-ink-h7r4.sleekoriole33.chatgpt.site/?lang=en) · [Play the drum pads](https://kxc1006.github.io/melody-ink/?play=drums&lang=en) · [Download v3.8.0](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.8.0.zip) · [Releases](https://github.com/kxc1006/melody-ink/releases) · [Read in Chinese](#chinese)
 
 Melody Ink is a browser-based sketchbook for melodies. Hum a phrase to yourself, slide up or down until you hear each note, then tap the rhythm. Add a bass line and drums, rehearse with a metronome and follow the score as it plays.
 
@@ -91,6 +91,8 @@ Songs and their versions are stored in this browser’s `localStorage` for the c
 
 ## Run locally and test
 
+The [direct Chinese tutorial](https://kxc1006.github.io/melody-ink/zh/) embeds the editor and drum previews in the first response. Full samples and fonts load in the background. Add `?guide=0` to skip the tutorial. It shares browser storage with the main editor on the same site. After editing the source, run `node tools/build-zh.cjs` to refresh the included page.
+
 Download and extract the **entire** source archive. Open `index.html` with the other files in place, or run this command from the project root and open [the local editor](http://127.0.0.1:8000/).
 
 ```sh
@@ -146,7 +148,7 @@ Code © 2026 kxc1006, distributed under the [MIT License](LICENSE). Instrument s
 
 ## 简体中文
 
-[打开音迹](https://kxc1006.github.io/melody-ink/?lang=zh) · [互动教程](https://kxc1006.github.io/melody-ink/?lang=zh&guide=1) · [备用网页](https://melody-ink-h7r4.sleekoriole33.chatgpt.site/?lang=zh) · [试打架子鼓](https://kxc1006.github.io/melody-ink/?play=drums&lang=zh) · [下载 v3.7.0](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.7.0.zip) · [历次发布](https://github.com/kxc1006/melody-ink/releases) · [English](#melody-ink)
+[打开音迹](https://kxc1006.github.io/melody-ink/?lang=zh) · [互动教程](https://kxc1006.github.io/melody-ink/zh/) · [直接创作](https://kxc1006.github.io/melody-ink/zh/?guide=0) · [试打架子鼓](https://kxc1006.github.io/melody-ink/?play=drums&lang=zh) · [下载 v3.8.0](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.8.0.zip) · [历次发布](https://github.com/kxc1006/melody-ink/releases) · [English](#melody-ink)
 
 音迹是一款在浏览器里写旋律的工具。先哼一遍心里的旋律，上下滑动找到每个音，再把节奏敲出来。你可以配上贝斯和架子鼓，开着节拍器合练，也可以边听边看谱。
 
@@ -236,6 +238,8 @@ Code © 2026 kxc1006, distributed under the [MIT License](LICENSE). Instrument s
 **清理浏览器数据前请先导出 MIDI 和 WAV。** 它们可以保留音符或音频，当前版本还不能通过导入这些文件还原可编辑工程。
 
 ### 本地运行与测试
+
+[中文互动教程](https://kxc1006.github.io/melody-ink/zh/)把编辑器和短鼓采样打包在同一个网页里，完整音色和字体在后台加载。点[直接创作](https://kxc1006.github.io/melody-ink/zh/?guide=0)可以跳过教程。这个入口和同站主页共用浏览器里的作品。修改源码后，运行 `node tools/build-zh.cjs` 更新此页面。
 
 下载并**完整解压**源码包，保留目录结构，用浏览器打开 `index.html`。也可以在项目根目录运行以下命令，再打开[本地编辑器](http://127.0.0.1:8000/)。
 
