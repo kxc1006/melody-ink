@@ -28,7 +28,7 @@ const Variation = (() => {
     const evidence = new Float64Array(12), available = new Float64Array(12);
     const bars = new Map();
     for(const p of parts){
-      if(!p.notes.length)continue;
+      if(p.tone==='drums'||!p.notes.length)continue;
       const shift = offsetOf(p), weight = p.muted||p.volume===0?.4:1;
       const reachable = new Set(grid(p).map(n=>mod(n+shift)));
       for(const k of reachable)available[k]+=weight;
@@ -113,7 +113,7 @@ const Variation = (() => {
     const rows=new Map(),parts=draft.parts;
     // Place the bass first. On simultaneous attacks, other voices favour
     // complementary chord tones and avoid colliding in the same register.
-    const order=parts.map((p,i)=>i).sort((a,b)=>Number(lowVoice(parts[b]))-Number(lowVoice(parts[a])));
+    const order=parts.map((p,i)=>i).filter(i=>parts[i].tone!=='drums').sort((a,b)=>Number(lowVoice(parts[b]))-Number(lowVoice(parts[a])));
     for(const [voice,i] of order.entries()){
       const part=parts[i],notes=part.notes,source=song.parts[i].notes;
       if(!notes.length)continue;

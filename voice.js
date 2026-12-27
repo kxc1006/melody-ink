@@ -55,7 +55,54 @@
     return noise;
   }
 
-  function play(ctx, destination, midi, when = ctx.currentTime, timbre = 'keys') {
+  // One independent buffer per GM drum key. Never transpose a neighbouring
+  // instrument or sustain a sample for the length of a sequencer cell.
+  const drums = new WeakMap();
+  const drumDuration = key => window.InkDrums?.[key]?.duration || 0;
+  function hit(ctx, destination, key, when, velocity) {
+    const sample = window.InkDrums?.[key];
+    if (!sample || !(velocity > 0)) return {stop() {}};
+    let buffer = drums.get(sample);
+    if (!buffer) {
+      const bytes = atob(sample.pcm);
+      buffer = ctx.createBuffer(1, bytes.length / 2, sample.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        const word = bytes.charCodeAt(2*i) | bytes.charCodeAt(2*i+1) << 8;
+        data[i] = ((word << 16) >> 16) / 32768;
+      }
+      drums.set(sample, buffer);
+    }
+    const source = ctx.createBufferSource(), gate = ctx.createGain();
+    // Give ghost notes a clear drop in level and leave room for stacked accents.
+    const level = velocity <= 92 ? (velocity / 92) ** 1.35 : 1 + (Math.min(127, velocity) - 92) / 160;
+    source.buffer = buffer;
+    gate.gain.value = level;
+    source.connect(gate);
+    gate.connect(destination);
+    const start = Math.max(when, ctx.currentTime);
+    let cut = start + sample.duration, ended = false;
+    source.onended = () => {
+      ended = true;
+      source.disconnect();
+      gate.disconnect();
+    };
+    source.start(start);
+    function stop(at = ctx.currentTime) {
+      const off = Math.max(ctx.currentTime, at);
+      if (ended || off >= cut) return;
+      cut = off;
+      // Choke an open hat with a short fade. Cancelling a future hit is silent.
+      gate.gain.cancelScheduledValues(off);
+      gate.gain.setValueAtTime(off <= start ? 0 : level, off);
+      if (off > start) gate.gain.linearRampToValueAtTime(0, off + .012);
+      source.stop(off <= start ? off : off + .012);
+    }
+    return {stop};
+  }
+
+  function play(ctx, destination, midi, when = ctx.currentTime, timbre = 'keys', velocity = 92) {
+    if (timbre === 'drums') return hit(ctx, destination, midi, when, velocity);
     if (window.InkPlayer && window.InkBank[timbre]) {
       return window.InkPlayer.play(ctx, destination, midi, when, timbre);
     }
@@ -120,5 +167,5 @@
     } else gate.disconnect();
     return { stop };
   }
-  window.HumVoice = { play };
+  window.HumVoice = { play, drumDuration };
 })();

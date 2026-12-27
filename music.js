@@ -1,8 +1,37 @@
 'use strict';
 const Music = (() => {
   const localize = typeof tr === 'function' ? tr : zh => zh;
-  let ctx, live, mixer, began = 0;
-  const freqNote = (n, part) => n.p + (part.shift || 0) + (part.tone === 'bass' || part.tone === 'cello' ? -12 : 0);
+  let ctx, live, mixer, refreshKit, began = 0;
+  // A percussion lane identifies a sound. Transposing a part must never turn
+  // a kick into another drum. The ghost lane uses a quiet acoustic snare.
+  const drumPitch = key => key === 100 ? 38 : key;
+  const freqNote = (n, part) => part.tone === 'drums' ? drumPitch(n.p) :
+    n.p + (part.shift || 0) + (part.tone === 'bass' || part.tone === 'cello' ? -12 : 0);
+  const isHat = key => key === 42 || key === 44 || key === 46;
+  function drumHits(n) {
+    const keys = new Set(Array.isArray(n.hits) ? n.hits : [n.p]);
+    // The grid normally enforces these exclusions. Also handle copied steps.
+    if (keys.has(38)) keys.delete(100);
+    if (keys.has(42)) keys.delete(44);
+    if (keys.has(42) || keys.has(44)) keys.delete(46);
+    const hits = [];
+    for (const key of keys) {
+      if (!Number.isInteger(key) || key <= 0 || key > 127) continue;
+      const accent = n.accents?.includes(key);
+      const velocity = key === 100 ? (accent ? 58 : 42) : (accent ? 120 : 92);
+      hits.push({pitch:drumPitch(key), velocity});
+    }
+    return hits;
+  }
+  const ring = pitch => HumVoice.drumDuration?.(pitch) || 2.5;
+  // Each kit has its own hi-hat. A pedal or stick closes the previous
+  // articulation at the scheduled attack time, including across a loop.
+  function strike(c, bus, hit, at, hats, index) {
+    if (isHat(hit.pitch)) hats[index]?.stop(at);
+    const voice = HumVoice.play(c, bus, hit.pitch, at, 'drums', hit.velocity);
+    if (isHat(hit.pitch)) hats[index] = voice;
+    return voice;
+  }
   const volumeOf = part => Math.max(0, Math.min(1, part.volume ?? 1));
   const level = part => part.muted ? 0 : volumeOf(part);
   const beats = part => part.notes.length
@@ -19,30 +48,64 @@ const Music = (() => {
     });
     return ctx;
   }
+  const previews = new Set(), previewHats = [];
   function hush(min = 0) {
     if (live) live.stop(Math.max(ctx.currentTime, began + min));
     live = null;
+    for (const drum of previews) drum.voice.stop(Math.max(ctx.currentTime, drum.at + min));
+    previews.clear();
+    previewHats.length = 0;
   }
   function hear(n, part, hold = false) {
     const c = wake();
-    hush();
-    if (n.p == null) return;
+    const drums = part.tone === 'drums';
+    if (!drums || live) hush();
+    const hits = drums ? drumHits(n) : null;
+    if (drums ? !hits.length : n.p == null) return;
     began = c.currentTime;
     // Audition independently of the playback bus, even when the part is muted.
     const preview = c.createGain();
     preview.gain.value = volumeOf(part);
     preview.connect(c.destination);
+    if (drums) {
+      for (const drum of previews) if (drum.off <= began) previews.delete(drum);
+      for (const hit of hits) {
+        const voice = strike(c, preview, hit, began, previewHats, 0);
+        previews.add({voice, at:began, off:began + ring(hit.pitch)});
+      }
+      return;
+    }
     live = HumVoice.play(c, preview, freqNote(n, part), began, part.tone);
     if (!hold) live.stop(began + .42);
   }
 
+  // Each step can trigger multiple sounds, but advances the clock just once.
+  function drumEvents(part) {
+    const events = [], offset = part.offset || 0;
+    let at = offset;
+    for (const n of part.notes) {
+      // The logical gate is used for MIDI and seek only. Samples decay naturally.
+      for (const hit of drumHits(n)) events.push({at, off:at + n.span, ...hit});
+      at += n.span;
+    }
+    return {events, offset, end:at};
+  }
   // Freeze event positions in beats. Rests advance the clock even on silent tracks.
   function score(song, keepSilent = false) {
     const tracks = [];
     let end = 0;
     for (const [index, part] of song.parts.entries()) {
       if (!part.notes.length) continue;
-      const events = [], volume = level(part);
+      const volume = level(part);
+      if (part.tone === 'drums') {
+        const kit = drumEvents(part);
+        end = Math.max(end, kit.end);
+        // An empty grid still needs a live bus for the first edit during play.
+        if (keepSilent || (volume && kit.events.length))
+          tracks.push({index, tone:part.tone, volume, ...kit});
+        continue;
+      }
+      const events = [];
       let at = part.offset || 0;
       for (const n of part.notes) {
         const len = Math.min(n.len, n.span);
@@ -57,7 +120,7 @@ const Music = (() => {
     return {tracks, end, unit: 60 / song.bpm};
   }
   // Match offline normalization even if initially muted parts become audible.
-  const divisor = tracks => Math.sqrt(Math.max(1, tracks.filter(t => t.volume > 0).length));
+  const divisor = tracks => Math.sqrt(Math.max(1, tracks.filter(t => t.volume > 0 && t.events.length).length));
   function outputs(c, tracks) {
     const headroom = divisor(tracks);
     return tracks.map(track => {
@@ -79,6 +142,9 @@ const Music = (() => {
   }
   function mix(index, part) {
     mixer?.(index, level(part));
+  }
+  function refreshDrums(index, part) {
+    return refreshKit?.(index, part) ?? false;
   }
   // Within one part both onset and note-off times are monotonic.
   function firstAfter(events, beat) {
@@ -168,10 +234,10 @@ const Music = (() => {
     hush();
     const buses = outputs(c, tracks);
     const click = clickTrack(c);
-    function update(index, volume) {
+    function update(index, volume, changed = false) {
       const track = tracks.find(t => t.index === index);
-      if (!track || track.volume === volume) return;
-      const rebalance = (track.volume === 0) !== (volume === 0);
+      if (!track || (!changed && track.volume === volume)) return;
+      const rebalance = changed || (track.volume === 0) !== (volume === 0);
       track.volume = volume;
       const headroom = divisor(tracks), now = c.currentTime;
       tracks.forEach((t, i) => {
@@ -185,27 +251,54 @@ const Music = (() => {
     const notBefore = c.currentTime + .025, origin = notBefore - initial / speed;
     const period = end * seconds;
     let cycle = 0, running = true, timer, frame;
-    const voices = new Set();
+    const voices = new Set(), hats = [];
     const cursors = tracks.map(() => 0);
-    let queuedCycle = -1;
+    let queuedCycle = -1, queuedUntil = notBefore;
 
-    function stop() {
+    // Keep already scheduled audio intact. Resume the edited drum track at
+    // the exact look-ahead boundary, without restarting any other voice.
+    refreshKit = (index, part) => {
+      if (!running || part?.tone !== 'drums') return false;
+      const i = tracks.findIndex(t => t.index === index && t.tone === 'drums');
+      if (i < 0) return false;
+      const track = tracks[i], kit = drumEvents(part);
+      if (kit.offset !== track.offset || Math.abs(kit.end - track.end) > 1e-8) return false;
+      const changed = !!kit.events.length !== !!track.events.length;
+      track.events = kit.events;
+      const start = origin + Math.max(0, queuedCycle) * period;
+      let lo = 0, hi = kit.events.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (start + kit.events[mid].at * seconds < queuedUntil) lo = mid + 1;
+        else hi = mid;
+      }
+      cursors[i] = lo;
+      update(index, level(part), changed);
+      return true;
+    };
+
+    function stop(natural = false) {
       if (!running) return;
       running = false;
-      if (mixer === update) mixer = null;
+      if (mixer === update) { mixer = null; refreshKit = null; }
       clearInterval(timer);
       cancelAnimationFrame(frame);
       click.cancelAfter();
-      for (const item of voices) item.voice.stop(c.currentTime);
+      let release = .6;
+      for (const item of voices) {
+        if (natural && item.drum && item.cycle <= cycle) {
+          release = Math.max(release, item.off - c.currentTime + .02);
+        } else item.voice.stop(c.currentTime);
+      }
       voices.clear();
       // Release tails ring out before disconnecting the part buses.
-      setTimeout(() => buses.forEach(bus => bus.disconnect()), 600);
+      setTimeout(() => buses.forEach(bus => bus.disconnect()), release * 1000);
     }
     function schedule() {
       if (!running) return;
       const now = Math.max(c.currentTime, notBefore), repeat = loop();
       if (!period || (!repeat && now >= origin + (cycle + 1) * period)) {
-        stop();
+        stop(true);
         show(length);
         done();
         return;
@@ -231,6 +324,7 @@ const Music = (() => {
           click.queue(pass, origin + pass * period, seconds, now, end);
         }
       } else click.cancelAfter();
+      queuedUntil = now + ahead;
       for (let pass = Math.max(cycle, queuedCycle); pass <= last; pass++) {
         const start = origin + pass * period;
         const beat = (now - start) / seconds;
@@ -239,9 +333,15 @@ const Music = (() => {
           if (pass !== queuedCycle || (j < events.length && events[j].off <= beat)) {
             j = firstAfter(events, beat);
           }
-          while (j < events.length && start + events[j].at * seconds < now + ahead) {
+          while (j < events.length && start + events[j].at * seconds < queuedUntil) {
             const e = events[j++];
+            if (tone === 'drums' && pass === 0 && e.at * unit < initial - 1e-8) continue;
             const onset = Math.max(now, start + e.at * seconds);
+            if (tone === 'drums') {
+              const voice = strike(c, buses[i], e, onset, hats, i);
+              voices.add({voice, off:onset + ring(e.pitch), cycle:pass, drum:true});
+              continue;
+            }
             const off = start + e.off * seconds;
             if (off - onset < .00001) continue;
             const voice = HumVoice.play(c, buses[i], e.pitch, onset, tone);
@@ -263,7 +363,7 @@ const Music = (() => {
     timer = setInterval(schedule, 30);
     frame = requestAnimationFrame(follow);
     if (period && (initial < length || loop())) schedule();
-    return stop;
+    return () => stop();
   }
 
   // Standard MIDI File type 1, conductor track and one track per audible instrument.
@@ -286,16 +386,30 @@ const Music = (() => {
       keys:4, piano:0, bass:33, pluck:24, steel:25, electric:27, air:73,
       strings:48, violin:40, cello:42, sax:65, trumpet:56, marimba:12, organ:16
     };
-    tracks.forEach(({tone, events, volume}, i) => {
-      const ch = i % 15 + (i % 15 >= 9 ? 1 : 0); // reserve channel 10 for GM percussion
-      const bytes = [0,255,33,1,Math.floor(i / 15), 0,192|ch,programs[tone] ?? 0,
-        0,176|ch,7,Math.max(1, Math.round(127 * volume))];
+    let instruments = 0, kits = 0;
+    tracks.forEach(({tone, events, volume}) => {
+      const drums = tone === 'drums', i = drums ? kits++ : instruments++;
+      const ch = drums ? 9 : i % 15 + (i % 15 >= 9 ? 1 : 0);
+      const bytes = [0,255,33,1,drums ? i : Math.floor(i / 15)];
+      if (!drums) bytes.push(0,192|ch,programs[tone] ?? 0);
+      bytes.push(0,176|ch,7,Math.max(1, Math.round(127 * volume)));
       let last = 0;
-      for (const e of events) {
+      for (let j = 0; j < events.length;) {
+        const e = events[j], first = j;
         const on = Math.max(last, tick(e.at)), off = Math.max(on + 1, tick(e.off));
-        const key = Math.max(0, Math.min(127, Math.round(e.pitch)));
-        bytes.push(...delta(on - last),144|ch,key,92,...delta(off - on),128|ch,key,0);
-        last = off;
+        // All note-ons in one drum step must land on the same tick. Write the
+        // note-offs afterwards so adjacent repetitions release before retrigger.
+        do {
+          const hit = events[j++];
+          const key = Math.max(0, Math.min(127, Math.round(hit.pitch)));
+          bytes.push(...delta(on - last),144|ch,key,hit.velocity ?? 92);
+          last = on;
+        } while (drums && j < events.length && events[j].at === e.at);
+        for (let k = first; k < j; k++) {
+          const key = Math.max(0, Math.min(127, Math.round(events[k].pitch)));
+          bytes.push(...delta(off - last),128|ch,key,0);
+          last = off;
+        }
       }
       chunk(bytes, last);
     });
@@ -305,8 +419,19 @@ const Music = (() => {
   async function wav(song) {
     const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     const {tracks, end, unit} = score(song);
-    const rate = 44100, tail = .5;
-    const frames = Math.ceil((end * unit + (tracks.length ? tail : 0)) * rate);
+    const rate = 44100;
+    const hasDrums = tracks.some(t => t.tone === 'drums');
+    let length = end * unit + (tracks.length ? .5 : 0);
+    const tails = tracks.map(({tone, events}) => {
+      let tail = .5;
+      if (tone === 'drums') for (const e of events) {
+        const seconds = ring(e.pitch);
+        tail = Math.max(tail, seconds);
+        length = Math.max(length, e.at * unit + seconds);
+      }
+      return tail;
+    });
+    const frames = Math.ceil(length * rate);
     if (frames * 2 + 36 > 0xffffffff) throw new RangeError(localize('WAV 超过 4 GB','WAV exceeds 4 GB'));
     const header = new ArrayBuffer(44), view = new DataView(header);
     const str = (at, s) => [...s].forEach((ch, i) => view.setUint8(at + i, ch.charCodeAt(0)));
@@ -320,28 +445,38 @@ const Music = (() => {
     for (let pos = 0; pos < frames; pos += 24 * rate) {
       const until = Math.min(frames, pos + 24 * rate);
       let first = pos;
-      const starts = tracks.map(({events}) => {
-        const j = firstAfter(events, (pos / rate - tail) / unit);
+      const starts = tracks.map(({events}, i) => {
+        const j = firstAfter(events, (pos / rate - tails[i]) / unit);
         if (events[j]) first = Math.min(first, Math.floor(events[j].at * unit * rate));
         return j;
       });
-      const c = new Offline(1, until - first, rate), buses = outputs(c, tracks);
+      const c = new Offline(1, until - first, rate), buses = outputs(c, tracks), hats = [];
       tracks.forEach(({tone, events}, i) => {
         for (let j = starts[i]; j < events.length && events[j].at * unit < until / rate; j++) {
           const e = events[j];
-          const v = HumVoice.play(c, buses[i], e.pitch, e.at * unit - first / rate, tone);
+          const at = e.at * unit - first / rate;
+          if (tone === 'drums') {
+            strike(c, buses[i], e, at, hats, i);
+            continue;
+          }
+          const v = HumVoice.play(c, buses[i], e.pitch, at, tone);
           v.stop(e.off * unit - first / rate);
         }
       });
       const pcm = (await c.startRendering()).getChannelData(0);
       const out = new DataView(new ArrayBuffer((until - pos) * 2));
       for (let i = pos; i < until; i++) {
-        const v = Math.max(-1, Math.min(1, pcm[i - first] * 1.5));
+        const sample = pcm[i - first] * 1.5;
+        // Leave ordinary peaks unchanged. Ease stacked drum accents into the
+        // available headroom instead of clipping an entire transient flat.
+        const v = hasDrums && Math.abs(sample) > .87
+          ? Math.sign(sample) * (.87 + .129 * Math.tanh((Math.abs(sample) - .87) / .129))
+          : Math.max(-1, Math.min(1, sample));
         out.setInt16((i - pos) * 2, Math.round(v * 32767), true);
       }
       chunks.push(new Blob([out.buffer]));
     }
     return new Blob(chunks, {type:'audio/wav'});
   }
-  return {wake, hush, hear, run, mix, practice, midi, wav, duration, freqNote};
+  return {wake, hush, hear, run, mix, refreshDrums, practice, midi, wav, duration, freqNote};
 })();

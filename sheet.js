@@ -82,7 +82,7 @@ const Sheet = (() => {
     if(part.notes.length&&time>0)anchors.push([time,cursor/4]);
     if(duration>anchors.at(-1)[0])anchors.push([duration,end/4]);
     fill(cursor,Math.max(1,Math.ceil(end/16))*16);
-    const tracks=song.parts.filter(p=>!p.muted&&p.volume!==0).map(p=>{
+    const tracks=song.parts.filter(p=>p.tone!=='drums'&&!p.muted&&p.volume!==0).map(p=>{
       let t=p.offset||0;
       return p.notes.map(n=>{const at=t;t+=n.span;return {at,off:at+Math.min(n.span,n.len),pitch:Music.freqNote(n,p)}});
     });

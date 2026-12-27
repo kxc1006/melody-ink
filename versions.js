@@ -44,7 +44,9 @@ const Versions = (() => {
           part.notes.length !== other.notes.length) return false;
       return part.notes.every((n,j) => {
         const m = other.notes[j];
-        return n.p === m.p && n.len === m.len && n.span === m.span;
+        return n.p === m.p && n.len === m.len && n.span === m.span &&
+          (part.tone !== 'drums' || (JSON.stringify(n.hits) === JSON.stringify(m.hits) &&
+            JSON.stringify(n.accents) === JSON.stringify(m.accents)));
       });
     });
   }

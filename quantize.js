@@ -58,6 +58,7 @@ const Quantize = (() => {
   }
 
   function selection(song,t,scope,range) {
+    if (song.parts[t].tone === 'drums') return null;
     if (scope!=='all' && t!==(song.active??0)) return null;
     let a=0,b=song.parts[t].notes.length-1;
     if (scope==='selection') {
@@ -200,7 +201,7 @@ const Quantize = (() => {
   function move(input,trackIndex,noteIndex,deltaBeats) {
     const song=clone(input), part=song.parts[trackIndex];
     if (!Number.isInteger(trackIndex) || !Number.isInteger(noteIndex) ||
-        !part?.notes[noteIndex] || !Number.isFinite(deltaBeats)) return {song,delta:0};
+        part?.tone === 'drums' || !part?.notes[noteIndex] || !Number.isFinite(deltaBeats)) return {song,delta:0};
     const n=part.notes[noteIndex], last=noteIndex===part.notes.length-1;
     // Leave a playable slot before the following attack. An already shorter
     // note keeps its original minimum. The last note can move as one unit.

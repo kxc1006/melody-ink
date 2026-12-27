@@ -10,6 +10,7 @@
 <pre id="result" role="status" aria-live="polite"></pre>
 <script src="../i18n.js"></script>
 <script src="../bank.js"></script>
+<script src="../drum-bank.js"></script>
 <script src="../voice.js"></script>
 <script src="../music.js"></script>
 <script>
@@ -126,6 +127,47 @@ async function levels(){
   check(Math.abs(ratio-1.5/Math.sqrt(2))<.01,tr('混音增益 ','Mix gain ')+ratio);
   report('PASS  '+tr('静音、250 ms 偏移、双轨音量，峰值比 ','Mute, 250 ms offset and two-part volume. Peak ratio ')+ratio.toFixed(3));
 }
+const step=(hits,accents=[])=>({p:hits[0]||0,hits,accents,len:.25,span:.25});
+const kit=(...notes)=>part('drums',{volume:.4,notes});
+async function drumAudio(){
+  const solo=new Map();
+  for(const key of [36,37,38,40,42,44,46,43,47,50,49,51,53]){
+    check(window.InkDrums?.[key]?.pcm,tr('鼓采样缺失 ','Missing drum sample ')+key);
+    const buf=await pcm(song(kit(step([key]))));
+    check(peak(buf,0,.125)>100 && peak(buf)<32767,tr('鼓采样无声或削波 ','Silent or clipped drum ')+key);
+    solo.set(key,buf);
+  }
+  // At this gain the three hits sum below the limiter. Their PCM sum should
+  // match a single simultaneous step to within 16-bit rounding error.
+  const keys=[36,38,42], together=await pcm(song(kit(step(keys))));
+  const singles=keys.map(k=>solo.get(k).samples);
+  let error=0;
+  for(let i=0;i<together.rate*.125;i++){
+    const sum=singles[0][i]+singles[1][i]+singles[2][i];
+    error=Math.max(error,Math.abs(sum-together.samples[i]));
+  }
+  check(error<=2,tr('底鼓、军鼓和踩镲叠加误差 ','Kick, snare and hi-hat PCM sum error ')+error);
+  const ghost=await pcm(song(kit(step([100])))), accent=await pcm(song(kit(step([38],[38]))));
+  const normal=peak(solo.get(38));
+  check(peak(ghost)>100 && peak(ghost)<normal*.6 && peak(accent)>normal*1.1,tr('军鼓力度异常','Invalid snare dynamics'));
+  const closed=await pcm(song(kit(step([46]),step([42]))));
+  check(peak(solo.get(46),.45,.6)>100 && peak(closed,.45,.6)===0,tr('踩镲未止音','Open hi-hat was not choked'));
+  check(peak(solo.get(49),.8,1.2)>100,tr('吊镲尾音丢失','Missing crash tail'));
+  report('PASS  '+tr('13 种鼓采样、同步叠加、幽灵音和重音、踩镲止音、吊镲尾音','13 drum samples, simultaneous hits, ghost and accent levels, hi-hat choke and crash tail.'));
+}
+async function drumMidi(){
+  const drums=kit(step([36,42],[36]),step([100]));
+  const bytes=await Music.midi(song(part('keys'),drums)).arrayBuffer();
+  const data=new DataView(bytes);
+  check(data.getUint16(10)===3,tr('鼓轨缺失','Missing percussion track'));
+  let pos=14;
+  for(let i=0;i<2;i++)pos+=8+data.getUint32(pos+4);
+  const track=new Uint8Array(bytes,pos+8,data.getUint32(pos+4));
+  // Channel 10 is zero-based 9. Release both hits at tick 120 before the ghost.
+  const seq=[0,0x99,36,120,0,0x99,42,92,120,0x89,36,0,0,0x89,42,0,0,0x99,38,42,120,0x89,38,0];
+  check(track.some((_,k)=>seq.every((v,j)=>track[k+j]===v)),tr('MIDI 鼓轨通道、时序或力度异常','Invalid MIDI drum channel, timing or velocity'));
+  report('PASS  '+tr('MIDI 第 10 通道、同拍底鼓与踩镲、军鼓幽灵音','MIDI channel 10, simultaneous kick and hi-hat, and a ghost snare.'));
+}
 async function midi(){
   const parts=tones.map(t=>part(t,{offset:.5}));
   parts.splice(1,0,part('bass',{muted:true}),part('keys',{volume:0}));
@@ -174,7 +216,7 @@ button.onclick=async()=>{
   let failed=0;
   try{
     const c=Music.wake();
-    for(const test of [playback,metro,live,bank,levels,midi]){
+    for(const test of [playback,metro,live,bank,levels,midi,drumAudio,drumMidi]){
       try{await test(c)}catch(e){failed++;report('FAIL  '+test.name+' '+e.message);console.error(e)}
     }
     report(failed?tr(failed+' 项失败',failed+(failed===1?' check failed':' checks failed')):tr('全部通过','All checks passed'));

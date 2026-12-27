@@ -1,8 +1,8 @@
 # Melody Ink
 
-[Open the editor](https://kxc1006.github.io/melody-ink/) · [Download v3.4.0](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.4.0.zip) · [Releases](https://github.com/kxc1006/melody-ink/releases) · [Read in Chinese](#chinese)
+[Open the editor](https://kxc1006.github.io/melody-ink/) · [Download v3.5.0](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.5.0.zip) · [Releases](https://github.com/kxc1006/melody-ink/releases) · [Read in Chinese](#chinese)
 
-Melody Ink is a browser-based sketchbook for melodies. Hum a phrase to yourself, slide up or down until you hear each note, then tap the rhythm. Add a bass line, rehearse with a metronome and follow the score as it plays.
+Melody Ink is a browser-based sketchbook for melodies. Hum a phrase to yourself, slide up or down until you hear each note, then tap the rhythm. Add a bass line and drums, rehearse with a metronome and follow the score as it plays.
 
 The editor opens in English on your first visit. Use the language button in the top bar to switch to Simplified Chinese, then choose **EN** to switch back. Your browser remembers the choice for this site. Switching keeps your current work and undo history intact.
 
@@ -13,8 +13,18 @@ Melody Ink runs locally without an account, a microphone or a build step.
 1. **Pitch** — Find the notes by ear. Drag vertically in the **+** column or the empty space after the last note. Release to add a note. Drag anywhere in an occupied column to change that note. Swipe sideways or use the mouse wheel to scroll.
 2. **Rhythm** — Tap once for each note. Hold to sustain it and leave a gap before the next press for a rest. The space bar also works.
 3. **Play** — Listen to the parts together. Drag the progress bar or the song overview to jump to a passage. The **0.5×–2×** control changes playback speed only.
-4. **Add a part** — In **Parts**, click **+** and choose from 14 sampled instruments. Tap a name to switch parts, use the slider for volume, or tap the speaker to mute. **…** changes the instrument or its entry time. **All parts** overlays the parts in different colors.
-5. **Reuse a phrase** — Hold Shift and click a second note or enter the first and last note numbers. Use Ctrl or ⌘ with A, C and V to select all, copy and paste. You can paste into another part.
+4. **Add a part** — In **Parts**, click **+** and choose one of 14 melodic instruments or the sampled **Drum kit**. Tap a name to switch parts, use the slider for volume, or tap the speaker to mute. **…** changes the instrument or its entry time. **All parts** overlays melodic parts in different colors.
+5. **Reuse a phrase** — Hold Shift and click a second note or enter the first and last note numbers. Use Ctrl or ⌘ with A, C and V to select all, copy and paste. You can paste a melody into another melodic part.
+
+## Write a drum part
+
+In **Parts**, click **+** and choose **Drum kit**. The **Drum grid** opens with eight rows. Choose **All 14** for more sounds and playing techniques.
+
+- **Build a beat.** Tap a row name to hear it. Each bar has 16 steps, four per beat. Tap a cell to add a hit and tap again to remove it. Place a kick and a closed hi-hat in the same column to hear them together.
+- **Add accents.** Hold Shift while clicking a cell or turn on **Accent**. The accent applies to that hit alone. Try the ghost snare for a softer stroke. Use only one hi-hat sound per step, either open, closed or pedal.
+- **Extend the pattern.** Tap a step heading to seek. Choose **+ Bar** to start an empty bar or **Duplicate** to repeat the current one and edit the copy. Use the phrase controls to copy selected steps between drum parts.
+- **Play live.** Open **Pads** and tap the pads or press the letters shown on them. This lets you play along without recording.
+- **Change tempo.** Use **Change speed** to speed up or slow down the drums with the band. **Keep timing** preserves the original hits and changes the click. When the two differ, **Match drums** sets the metronome to the drum grid tempo.
 
 ## Tempo and timing
 
@@ -28,7 +38,7 @@ After tapping a phrase, select the tempo number at the top right. With at least 
 
 For an existing song, **Keep timing** is the default. The tempo range is 40–220 BPM. Both modes let you preview at normal speed before saving. The metronome accents beat one of each four-beat bar. The four visual beats remain available even with the click off. Toggle them under **Display → Beat dots**.
 
-- **Align → Auto** applies to a selection, the current part or all parts, including muted ones. Choose whole beats, half beats, triplets or quarter beats and set the strength from 0% to 100%. With a clear pulse, the suggested alignment can preserve uneven subdivisions. Dense passages may use finer steps. **Align ends** also snaps note ends. Otherwise the editor preserves note lengths where possible and shortens a note if the next attack would overlap.
+- **Align → Auto** applies to a selection, the current melodic part or all melodic parts, including muted ones. Choose whole beats, half beats, triplets or quarter beats and set the strength from 0% to 100%. With a clear pulse, the suggested alignment can preserve uneven subdivisions. Dense passages may use finer steps. **Align ends** also snaps note ends. Otherwise the editor preserves note lengths where possible and shortens a note if the next attack would overlap.
 - **Align → Manual** lets you tap a note in the diagram or enter its number. Move the slider or use **Earlier** and **Later** in 10 ms steps. Neighboring attacks stay in place. Each mode previews its own edits. Apply one before opening the other to combine them.
 - **Long phrases** show eight beats at a time in Auto and four in Manual. Drag either row, use the slider or page through the phrase. The preview scrolls automatically during playback. **Before** and **After** share the same starting point. Scrolling changes the audition position and leaves your edit selection intact.
 
@@ -37,8 +47,8 @@ For an existing song, **Keep timing** is the default. The tempo range is 40–22
 Open **Ideas** to request suggestions. All three tools run locally.
 
 - **Suggestions** offers ways to edit or continue a phrase. Compare the original phrase with an example, then copy or accept it.
-- **Random** plays new phrases until you pause. Choose **Keep**, select a passage, then copy them or choose **Append** before closing.
-- **Arrange** can keep the rhythm and vary pitches, add syncopation across parts, or try different harmonies. All nonempty parts start selected. Uncheck a part to keep its original line. Compare from the same playhead position, request another take with **Try again**, or copy one part. Accepting the selected parts preserves instruments, entry times, volume and mute settings. One undo restores the previous arrangement. Closing without accepting leaves it untouched.
+- **Random** plays new phrases until you pause. Choose **Keep**, select a passage, then copy it or choose **Append** before closing.
+- **Arrange** can keep the rhythm and vary pitches, add syncopation across parts, or try different harmonies. All nonempty melodic parts start selected. Uncheck a part to keep its original line. Compare from the same playhead position, request another take with **Try again**, or copy one part. Accepting the selected parts preserves instruments, entry times, volume and mute settings. One undo restores the previous arrangement. Closing without accepting leaves it untouched.
 
 ## Read and export
 
@@ -46,9 +56,10 @@ Open **Score** to follow the current part. Tap the score to seek. Pages turn dur
 
 - Guitar and bass tablature shows string, fret and rhythm. Standard tuning is assumed for six-string guitar (22 frets), four-string bass and five-string bass with a low B (20 frets). The top line is the thinnest string. Zero means an open string. Adjust the display octave if needed.
 - Piano notation splits a single melodic part between the treble and bass staves. The score uses 4/4 and approximates durations to sixteenth notes, with finer divisions for dense passages. Playback preserves the actual timing.
-- Chords are estimated per bar from audible parts. Choose a major or minor key to see Roman numerals. These suggestions do not add accompaniment.
+- With **Drum kit** selected, **Score** shows a drum grid. Each row identifies a sound or stroke. A ring marks an accent.
+- Chords are estimated per bar from audible melodic parts. Choose a major or minor key to see Roman numerals. These suggestions do not add accompaniment.
 
-Use **Save score** (the download icon below the score) to save a standalone HTML score for printing. **Export** saves multitrack MIDI or a WAV mix without the metronome. MIDI timing is rounded to ticks.
+Use **Save score** (the download icon below the score) to save a standalone HTML score for printing. **Export** saves multitrack MIDI or a WAV mix without the metronome. MIDI uses channel 10 for drums and rounds timing to ticks. The WAV mix includes the sampled drum sounds.
 
 ## Save your work
 
@@ -81,6 +92,7 @@ To check sound output, start the local server, open the [audio check](http://127
 | Editor and interface | `index.html`, `paper.css`, `i18n.js`, `app.js` |
 | Tempo, alignment and history | `tempo.js`, `quantize.js`, `versions.js` |
 | Multi-part variations | `variation.js` |
+| Drum grid, score and samples | `drum-kit.js`, `drum-editor.js`, `drum-bank.js` |
 | Playback, samples and export | `music.js`, `voice.js`, `bank.js` |
 | Score layout, chord estimates and fingering | `sheet.js`, `notation.js`, `fingering.js` |
 
@@ -88,6 +100,7 @@ To check sound output, start the local server, open the [audio check](http://127
 
 | Version | Highlights | Source |
 | --- | --- | --- |
+| [v3.5.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.5.0) | Sampled drum kit with 14 rows, simultaneous hits, accents and drum scores | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.5.0.zip) |
 | [v3.4.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.4.0) | English by default, instant language switching and scores in the selected language | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.4.0.zip) |
 | [v3.3.1](https://github.com/kxc1006/melody-ink/releases/tag/v3.3.1) | Long-phrase navigation and playback tracking in the alignment preview | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.3.1.zip) |
 | [v3.3.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.3.0) | BPM suggestions and independent metronome timing | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.3.0.zip) |
@@ -107,9 +120,9 @@ Code © 2026 kxc1006, distributed under the [MIT License](LICENSE). Instrument s
 
 ## 简体中文
 
-[打开音迹](https://kxc1006.github.io/melody-ink/) · [下载 v3.4.0](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.4.0.zip) · [历次发布](https://github.com/kxc1006/melody-ink/releases) · [English](#melody-ink)
+[打开音迹](https://kxc1006.github.io/melody-ink/) · [下载 v3.5.0](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.5.0.zip) · [历次发布](https://github.com/kxc1006/melody-ink/releases) · [English](#melody-ink)
 
-音迹是一款在浏览器里写旋律的工具。先哼一遍心里的旋律，上下滑动找到每个音，再把节奏敲出来。你可以加一条贝斯，开着节拍器合练，也可以边听边看谱。
+音迹是一款在浏览器里写旋律的工具。先哼一遍心里的旋律，上下滑动找到每个音，再把节奏敲出来。你可以配上贝斯和架子鼓，开着节拍器合练，也可以边听边看谱。
 
 首次打开默认使用英文。点顶部的「中文」即可切换为简体中文，点「EN」切回英文。浏览器会为当前站点记住语言选择。切换时保留作品、选段、播放位置和撤销记录。
 
@@ -120,8 +133,18 @@ Code © 2026 kxc1006, distributed under the [MIT License](LICENSE). Instrument s
 1. **01 找音高**。在「＋」列或末音右侧的空白处上下拖动，松手加音。已有音符的整列都能用来改音。左右滑动或滚动鼠标滚轮可浏览长旋律。
 2. **02 敲节奏**。每个音敲一下，按住多久就响多久。松手后停一会儿再敲，就能留出休止。电脑上也可以用空格键。
 3. **播放**。拖动进度条或全曲总览，跳到想听的地方。0.5× 到 2× 的倍速只影响试听。
-4. **添加声部**。点乐器栏的「＋」，从 14 种采样音色中选择。点乐器名切换声部，拖滑杆调音量，点喇叭静音。「···」可换音色或调整进入时间。点「全部声部」可用不同颜色叠加显示各声部。
-5. **复制乐句**。按住 Shift 点另一个音，或输入起止编号来选段。Ctrl 或 ⌘ 配合 A、C、V 分别用于全选、复制和粘贴，也能跨声部粘贴。
+4. **添加声部**。点乐器栏的「＋」，可选 14 种旋律乐器和一套架子鼓。点乐器名切换声部，拖滑杆调音量，点喇叭静音。「···」可换音色或调整进入时间。点「全部声部」可用不同颜色叠加显示各旋律声部。
+5. **复制乐句**。按住 Shift 点另一个音，或输入起止编号来选段。Ctrl 或 ⌘ 配合 A、C、V 分别用于全选、复制和粘贴，也能在旋律声部之间复制粘贴。
+
+### 编写鼓点
+
+点乐器栏的「＋」，选择「架子鼓」。鼓点网格默认显示 8 行，点「全部 14 行」可以看到更多鼓件和奏法。
+
+- **排鼓点**。点行名试听。一小节分 16 格，每拍 4 格。点一下格子加鼓点，再点一下取消。在同一列点亮底鼓和闭镲，两者就会同时响。
+- **加重音**。按住 Shift 点格子，或开启「重音」，只加重这一下。想要更轻的军鼓声，可以试试「幽灵音」。同一列只能选开镲、闭镲和脚踩镲中的一种。
+- **接着写**。点网格上方的步号可以定位。新增小节可从空白开始，也可以复制当前小节，再改几个鼓点。乐句栏可以在鼓轨间复制选中的格子。
+- **自由试打**。打开「打击垫」，点鼓垫或按对应字母键即可跟着伴奏试打，不写入作品。
+- **调整速度**。选「整曲变速」让鼓和其他乐器一起变速。选「保持原速」只改节拍器，原鼓点时间不变。两者不同时，点「匹配鼓组」可以把节拍器调回鼓组速度。
 
 ### 速度与节拍
 
@@ -135,7 +158,7 @@ Code © 2026 kxc1006, distributed under the [MIT License](LICENSE). Instrument s
 
 已有作品默认选择「保持原速」。速度范围为 40–220 BPM，两种模式都能在保存前按实际速度试听。节拍器每四拍强调第一拍。关掉节拍器仍可看四个圆点数拍，在「显示 → 节拍小圆点」里可以隐藏。
 
-- **智能对齐**可处理选段、当前声部或全部声部，包含静音轨。网格可选整拍、半拍、三连音或四分之一拍，力度可调 0% 到 100%。主拍清晰时，推荐方案会尽量保留拍内的长短比例。密集音会自动细分。勾选「对齐音尾」可同时调整结束位置，默认尽量保留原音长，必要时缩短到下一音之前。
+- **智能对齐**可处理选段、当前旋律声部或全部旋律声部，包含静音轨。网格可选整拍、半拍、三连音或四分之一拍，力度可调 0% 到 100%。主拍清晰时，推荐方案会尽量保留拍内的长短比例。密集音会自动细分。勾选「对齐音尾」可同时调整结束位置，默认尽量保留原音长，必要时缩短到下一音之前。
 - **手动微调**时，直接点图中的音符或输入音符编号。拖动滑杆，或点「提前」「推迟」每次移动 10 毫秒。相邻音的起点保持不变。两种模式各有独立试听稿，需要叠加时先应用一种，再打开另一种。
 - **长乐句预览**在智能模式下每屏显示 8 拍，手动模式下每屏显示 4 拍。左右拖动任一行、拖动滑杆或点两侧翻页键即可浏览整段。试听时自动翻页。「听原版」和「听调整后」从同一位置开始。滑动预览可改变试听起点，已选的调整范围保持不变。
 
@@ -145,7 +168,7 @@ Code © 2026 kxc1006, distributed under the [MIT License](LICENSE). Instrument s
 
 - **修改与续写**会给出修改建议和续写示例。对比试听后可以复制或采纳。
 - **随机漫游**会不断播放新乐句，直到你按下暂停。听到喜欢的片段后点「采纳」，选好起止音，关闭前点「复制」或「加到末尾」。
-- **全曲改写**可以保留节奏换音高、给多个声部一起加切分，或尝试不同和声。默认选中所有非空声部，取消勾选可保留某轨的原句。可以从同一进度对比试听、点「换一版」或单独复制某轨。点「一键采纳全曲」或「采纳所选声部」后，原有音色、进入时间、音量和静音设置都保留。整次改写可以一次撤销，直接关闭则保留原稿。
+- **全曲改写**可以保留节奏换音高、给多个声部一起加切分，或尝试不同和声。默认选中所有非空旋律声部，取消勾选可保留某轨的原句。可以从同一进度对比试听、点「换一版」或单独复制某轨。点「一键采纳全曲」或「采纳所选声部」后，原有音色、进入时间、音量和静音设置都保留。整次改写可以一次撤销，直接关闭则保留原稿。
 
 ### 看谱与导出
 
@@ -153,9 +176,10 @@ Code © 2026 kxc1006, distributed under the [MIT License](LICENSE). Instrument s
 
 - 吉他谱、贝斯谱标出弦号、品位和节奏。默认使用标准调弦，六弦吉他按 22 品，四弦和低 B 五弦贝斯按 20 品排指。最上方是最细的弦，0 表示空弦。超出音域时可调整谱面八度。
 - 钢琴谱将同一条旋律按音区分到高、低音谱表。谱面采用 4/4 拍，时值近似到十六分音符，密集音可能进一步细分。播放仍保留实际节奏。
-- 根据未静音声部逐小节估算和弦。选大调或小调可查看罗马数字级数。和弦仅作参考，不会自动添加伴奏。
+- 选中「架子鼓」后点「看谱」，即可查看网格鼓谱。每行对应一种鼓件或奏法，圆圈标出重音。
+- 根据未静音的旋律声部逐小节估算和弦。选大调或小调可查看罗马数字级数。和弦仅作参考，不会自动添加伴奏。
 
-点谱面下方的下载图标可保存独立的 HTML 乐谱，在浏览器中打印。点「导出」可保存多轨 MIDI 或混音 WAV，均不含节拍声。MIDI 时间会有刻度取整误差。
+点谱面下方的下载图标可保存独立的 HTML 乐谱，在浏览器中打印。点「导出」可保存多轨 MIDI 或混音 WAV，均不含节拍声。MIDI 使用第 10 通道记录架子鼓，时间会有刻度取整误差。WAV 混音保留鼓组采样音色。
 
 ### 作品与版本
 
@@ -188,6 +212,7 @@ done
 | 编辑器与界面 | `index.html`、`paper.css`、`i18n.js`、`app.js` |
 | 速度、节拍对齐与版本 | `tempo.js`、`quantize.js`、`versions.js` |
 | 多声部改写 | `variation.js` |
+| 鼓点网格、鼓谱与采样 | `drum-kit.js`、`drum-editor.js`、`drum-bank.js` |
 | 播放、采样与导出 | `music.js`、`voice.js`、`bank.js` |
 | 排谱、和弦估算与指法 | `sheet.js`、`notation.js`、`fingering.js` |
 
@@ -195,6 +220,7 @@ done
 
 | 版本 | 主要功能 | 源码 |
 | --- | --- | --- |
+| [v3.5.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.5.0) | 架子鼓采样、14 行网格、同时敲击多件鼓镲、重音与鼓谱 | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.5.0.zip) |
 | [v3.4.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.4.0) | 默认英文，支持中英文即时切换，乐谱随界面语言导出 | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.4.0.zip) |
 | [v3.3.1](https://github.com/kxc1006/melody-ink/releases/tag/v3.3.1) | 长乐句滑动预览与试听跟随 | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.3.1.zip) |
 | [v3.3.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.3.0) | 推荐 BPM 与保持原速 | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.3.0.zip) |

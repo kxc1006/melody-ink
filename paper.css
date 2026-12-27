@@ -817,3 +817,64 @@ dialog:has(#timingMode),dialog:has(#takeName){width:min(94%,510px)}
  :lang(en) #box .tipButtons{gap:7px;flex-wrap:wrap}
  :lang(en) #box #arrangeStyles button{padding:0 4px;font-size:.82rem}
 }
+
+/* The drum grid shares the transport and sidebars with the pitch canvas. */
+#drumPanel{min-width:0;container-type:inline-size}
+#kitTools,.kitBars{display:flex;align-items:center}
+#kitTools{gap:4px 12px;flex-wrap:wrap;min-height:43px;border-top:1px solid var(--hair);font-size:.85rem}
+#kitTools button{min-height:36px}
+#kitTools button[aria-pressed=true]{color:var(--accent);box-shadow:inset 0 -2px currentColor}
+.kitBars{font:13px var(--mono);color:var(--ink)}
+.kitBars button{font:25px system-ui;min-width:29px}
+#kitAccent{margin-left:auto}
+#kitAccent:before{content:"";border:1.5px solid currentColor;border-radius:100%;width:9px;height:9px}
+#kitAccent[aria-pressed=true]:before{background:var(--accent);box-shadow:inset 0 0 0 2px var(--wash)}
+#kitScroll{overflow-x:auto;scrollbar-width:thin;scrollbar-color:#aa9780 transparent;overscroll-behavior-x:contain;border-block:1px solid var(--rule);background:var(--slip)}
+#kitGrid{min-width:calc(88px + 16 * 28px);user-select:none;-webkit-user-select:none}
+.kitRow{display:grid;grid-template-columns:98px repeat(16,minmax(0,1fr));border-top:1px solid var(--hair)}
+.kitRow.headings{border-top:0;background:var(--wash);color:var(--muted);font:13px var(--mono)}
+.kitRow button{min-height:clamp(32px,4vh,43px);position:relative}
+.headings button{min-height:32px}
+.kitRow button:focus-visible{outline-offset:-2px;z-index:1}
+.kitRow button[data-col]{border-left:1px solid #e8e0d3}
+.kitRow button.down{border-left:1px solid var(--rule);background:#a580500c;color:var(--ink);font-weight:700}
+.kitRow .kitName{position:sticky;left:0;z-index:2;display:flex;align-items:center;justify-content:flex-start;gap:7px;padding-left:6px;background:var(--wash);box-shadow:1px 0 var(--rule);font-size:13px;font-weight:500}
+.kitRow button.kitName:before{content:"";height:13px;width:3px;background:var(--lane)}
+.kitRow .kitName:hover{color:var(--lane)}
+.headings .kitName{font:12px var(--mono);padding-left:15px}
+.kit-cymbal{--lane:#986010}.kit-hat{--lane:#296687}.kit-tom{--lane:#347154}.kit-snare{--lane:#b23f25}.kit-kick{--lane:#292521}
+.kitRow .chosen{box-shadow:inset 0 0 0 30px #b4412610}
+.kitRow button.now{background:#f6dfc8;box-shadow:inset 2px 0 var(--accent)}
+.headings button.now{background:var(--accent);color:white}
+.kitRow button[data-key] span{display:block;width:4px;height:4px;background:#cdc3b3;border-radius:100%}
+.kitRow button[aria-pressed=true] span{width:54%;max-width:31px;height:42%;border-radius:2px;background:var(--lane)}
+.kitRow button[data-key="100"][aria-pressed=true] span{height:25%;width:40%}
+.kitRow button.loud span{outline:1px solid var(--lane);outline-offset:2px}
+@media(hover:hover){.kitRow button[data-col]:hover{background:#b23f251a}.kitRow button[aria-pressed=false]:hover span{background:var(--lane);width:7px;height:7px}}
+#kitPads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:9px 0;border-block:1px solid var(--rule);-webkit-user-select:none;user-select:none}
+#kitPads button{flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left;border:1px solid var(--hair);border-top:3px solid var(--lane);background:var(--slip);padding:9px 12px;min-height:76px;touch-action:none;white-space:normal;line-height:1.2}
+#kitPads button:nth-last-child(-n+2){grid-column:span 2}
+#kitPads kbd{font:13px var(--mono);color:var(--lane)}
+#kitPads button.struck,#kitPads button.struck kbd{background:var(--lane);color:white}
+#sheet:has(.drum-score) .bar{max-width:850px;margin:auto}
+#picks button[data-val=drums]{border-color:var(--accent)}
+@container(max-width:620px){
+ #kitTools{gap:0 8px;font-size:13px;padding:3px 0}
+ #kitTools button{min-height:34px}
+ #kitAccent{margin-left:0}
+ .kitBars{font-size:12px}
+ #kitGrid{min-width:calc(82px + 16 * 30px)}
+ .kitRow{grid-template-columns:82px repeat(16,minmax(0,1fr))}
+ .kitRow button{min-height:35px}
+ .kitRow .kitName{font-size:12px;gap:4px;padding-left:4px}
+ #kitPads button{min-height:72px;font-size:.85rem;padding:7px}
+}
+@container(max-width:470px){
+ .kitBars{margin-right:auto}
+ #kitTools{gap:0 10px}
+ #kitAccent{order:1;margin-left:auto}
+ #kitAll{order:2;min-width:62px}
+ #kitCut{order:1}
+ #kitTools:after{content:"";flex-basis:100%;height:0}
+ #kitPads{gap:4px}
+}

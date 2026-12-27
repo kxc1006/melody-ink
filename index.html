@@ -69,6 +69,22 @@
      <button id="align" title="Align notes automatically or by hand" data-zh-title="智能对齐或手动调整音符的起点" data-zh="对齐节拍"><i data-icon="align"></i>Align</button>
      <button id="history" title="Listen to, save or restore versions" data-zh-title="试听、保存或切换作品版本" data-zh="版本"><i data-icon="history"></i>Versions</button>
     </div>
+    <section id="drumPanel" hidden aria-label="Drum kit" data-zh-aria-label="架子鼓">
+     <div id="kitTools">
+      <div class="kitBars">
+       <button id="kitBack" aria-label="Previous bar" data-zh-aria-label="上一小节">‹</button>
+       <output id="kitBar"></output>
+       <button id="kitNext" aria-label="Next bar" data-zh-aria-label="下一小节">›</button>
+      </div>
+      <button id="kitAdd" data-zh="＋ 小节" aria-label="Add bar" data-zh-aria-label="添加小节">+ Bar</button>
+      <button id="kitClone" data-zh="复制小节" aria-label="Duplicate bar" data-zh-aria-label="复制小节">Duplicate</button>
+      <button id="kitCut" data-zh="删小节" aria-label="Delete bar" data-zh-aria-label="删除小节">Delete bar</button>
+      <button id="kitAccent" aria-pressed="false" data-zh="重音" title="Edit accents or hold Shift" data-zh-title="切换重音，也可按住 Shift">Accent</button>
+      <button id="kitAll" aria-pressed="false"></button>
+     </div>
+     <div id="kitScroll"><div id="kitGrid"></div></div>
+     <div id="kitPads" hidden></div>
+    </section>
     <div id="surface">
     <div id="graph" role="application" tabindex="0" aria-label="Pitch editor. Use up and down to find a note, Enter to add, left and right to select and Delete to remove." data-zh-aria-label="音高画布。按上下方向键找音，回车加入；左右选择音符，删除键删除。">
       <svg id="score" aria-hidden="true"></svg>
@@ -150,6 +166,7 @@
 <div id="message" role="status" aria-live="polite"></div>
 <script src="i18n.js"></script>
 <script src="bank.js"></script>
+<script src="drum-bank.js"></script>
 <script src="voice.js"></script>
 <script src="music.js"></script>
 <script src="notation.js"></script>
@@ -159,5 +176,7 @@
 <script src="tempo.js"></script>
 <script src="quantize.js"></script>
 <script src="versions.js"></script>
+<script src="drum-kit.js"></script>
+<script src="drum-editor.js"></script>
 <script src="app.js"></script>
 </body></html>

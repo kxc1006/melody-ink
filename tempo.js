@@ -4,14 +4,22 @@ const Tempo = (() => {
   'use strict';
   const clone = x => typeof structuredClone === 'function' ? structuredClone(x) : JSON.parse(JSON.stringify(x));
 
+  // Four steps make one beat regardless of how often a hi-hat is played.
+  // Keep-timing changes may have rescaled all drum steps together.
+  const drumBpm = (bpm, span) => +(bpm / (4 * span)).toFixed(2);
+
   function estimate(song) {
     const notes = song?.parts?.[song.active ?? 0]?.notes;
     if (!notes?.length || !Number.isFinite(song.bpm) || song.bpm <= 0) return null;
+    if (song.parts[song.active ?? 0].tone === 'drums') {
+      const bpm = Math.round(drumBpm(song.bpm, notes[0].span));
+      return bpm >= 40 && bpm <= 220 ? {bpm, grid:true} : null;
+    }
     // Use only attack-to-attack time. Rests between notes advance the clock.
     const at = [];
     let seconds = 0;
     for (const note of notes) {
-      if (note.p !== null) {
+      if (note.p !== null && (!note.hits || note.hits.length)) {
         if (!Number.isFinite(seconds) || (at.length && seconds <= at[at.length-1])) return null;
         at.push(seconds);
       }
@@ -76,5 +84,5 @@ const Tempo = (() => {
     }
     return out;
   }
-  return {estimate, regrid};
+  return {estimate, regrid, drumBpm};
 })();

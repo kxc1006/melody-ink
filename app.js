@@ -37,11 +37,11 @@ const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),copy=o=>JSON.parse(JSON.stringify
 const toneNames=localized({
   piano:'钢琴',keys:'电钢琴',organ:'风琴',marimba:'马林巴',
   bass:'指弹贝斯',pluck:'尼龙吉他',steel:'钢弦吉他',electric:'清音电吉他',
-  violin:'小提琴',cello:'大提琴',strings:'弦乐组',air:'长笛',sax:'萨克斯',trumpet:'小号'
+  violin:'小提琴',cello:'大提琴',strings:'弦乐组',air:'长笛',sax:'萨克斯',trumpet:'小号',drums:'架子鼓'
 },{
   piano:'Piano',keys:'Electric piano',organ:'Organ',marimba:'Marimba',
   bass:'Fingerstyle bass',pluck:'Nylon guitar',steel:'Steel-string guitar',electric:'Clean electric guitar',
-  violin:'Violin',cello:'Cello',strings:'Strings',air:'Flute',sax:'Saxophone',trumpet:'Trumpet'
+  violin:'Violin',cello:'Cello',strings:'Strings',air:'Flute',sax:'Saxophone',trumpet:'Trumpet',drums:'Drum kit'
 });
 const palette=['#b44227','#236287','#317351','#805598','#a4680a','#157576','#ae3566','#5d6ab0','#626927','#92351e','#2d4871','#687d27','#8c5172','#38453e'];
 const paint=i=>palette[i%palette.length];
@@ -60,7 +60,7 @@ const demo={id:'demo',title:demoTitle(),tone:'keys',shift:0,scale:'natural',bpm:
 })};
 // Flattened v1 sketches are read as one-part scores. Keep the v1 key as a backup.
 const KEY='melodyink.v2';
-const newPart=(tone='keys')=>({tone,shift:0,scale:'natural',muted:false,offset:0,volume:.85,notes:[]});
+const newPart=(tone='keys')=>({tone,shift:0,scale:'natural',muted:false,offset:0,volume:.85,notes:tone==='drums'?DrumKit.bar():[]});
 function convert(s){
   if(s.parts?.length)return s;
   const {notes,tone,scale,shift,...root}=s;
@@ -81,16 +81,18 @@ try{
 }catch{song=copy(example);localOK=false}
 const isDemo=()=>song.id==='demo';
 track=song.parts[song.active];
-let selected=isDemo()?3:track.notes.length-1,mode='find',emptyPitch=67;
+let selected=isDemo()?3:track.tone==='drums'?0:track.notes.length-1,mode='find',emptyPitch=67;
 let loop=false,running=null,undo=[],redo=[],drag=null,record=null,playing=-1,progress=0;
 let toastTimer,grid={},tapped=false,hover=-1,scrollPos=0,follow=selected,position=0,rate=1;
 let range=null,stash=[],cue=0,stopSnippet=null,randomSession=null,revision=0,overviewRev='';
 let times=[],rowsCache,totalTime=0,seekDrag=null,allStarts=[],ensembleMin=48,ensembleMax=74;
 let stacked=song.parts.length>1, mixSignature='',mixGesture=null,seenTrack=null;
-const together=()=>stacked&&song.parts.length>1;
+const isDrum=(p=track)=>p.tone==='drums';
+const partCount=p=>isDrum(p)?DrumKit.hitCount(p.notes):p.notes.length;
+const together=()=>!isDrum()&&stacked&&song.parts.length>1;
 const isStack=()=>together()&&mode==='find';
 const suffix=(i)=>fmt(i+1)+' '+toneNames[song.parts[i].tone];
-const noteCount=s=>s.parts.reduce((sum,t)=>sum+t.notes.length,0);
+const noteCount=s=>s.parts.reduce((sum,t)=>sum+partCount(t),0);
 function notice(t){
   clearTimeout(toastTimer);$('message').textContent=t;$('message').classList.add('show');
   toastTimer=setTimeout(()=>$('message').classList.remove('show'),2350);
@@ -112,6 +114,10 @@ function indexNotes(){
   ensembleMin=127;ensembleMax=0;
   allStarts=song.parts.map(p=>{
     const a=[p.offset];
+    if(isDrum(p)){
+      for(const n of p.notes)a.push(a.at(-1)+n.span);
+      return a;
+    }
     const shift=Music.freqNote({p:0},p);
     ensembleMin=Math.min(ensembleMin,60+shift);ensembleMax=Math.max(ensembleMax,74+shift);
     for(const n of p.notes){
@@ -167,11 +173,11 @@ function historyStep(from,to){
   if(from===undo&&!redo.length)checkpoint(song,'撤销前');
   to.push(snapshot());
   const prev=from.pop();song=prev.song;stacked=prev.stacked;selected=prev.selected;tapped=false;
-  indexNotes();save();reveal(selected);render();
+  indexNotes();emptyPitch=isDrum()?67:(track.notes[selected]?.p??67);save();reveal(selected);render();
 }
 function changeTrack(x){
   stop(true);range=null;cancelTap();mode='find';song=copy(x);stacked=song.parts.length>1;undo=[];redo=[];tapped=false;indexNotes();
-  selected=isDemo()?3:track.notes.length-1;emptyPitch=67;scrollPos=0;
+  selected=isDemo()?3:track.tone==='drums'?0:track.notes.length-1;emptyPitch=67;scrollPos=0;
   reveal(selected);save();render();
 }
 function blank(){
@@ -326,6 +332,16 @@ function showSheet(){
   const key=[revision,song.active,sheetKind,octInput.value,keyInput.value,song.parts.map(p=>Number(p.muted||p.volume===0)).join('')].join('/');
   const tab=sheetKind!=='piano';
   $('sheet').hidden=false;
+  if(isDrum()){
+    $('headline').innerHTML=tr('架子鼓 <em>· 鼓谱</em>','Drum kit <em>· Drum score</em>');
+    $('guide').textContent=tr('点任意一格从这里听。带圈的鼓点是重音。','Tap a step to start there. A ring marks an accent.');
+    if(key!==sheetCache){
+      sheetModel=DrumEditor.scoreModel();
+      sheetCache=key;pageCache='';
+      $('sheetInfo').textContent=DrumEditor.tempoNote()+tr('每小节 16 格 · 仅显示用到的鼓件','16 steps per bar · Active rows only');
+    }
+    followSheet();return;
+  }
   const formats=tr(
     {guitar:'吉他六线谱',bass:'贝斯四弦谱',five:'贝斯五弦谱',piano:'钢琴大谱表'},
     {guitar:'Guitar tab',bass:'4-string bass tab',five:'5-string bass tab',piano:'Piano grand staff'}
@@ -357,11 +373,11 @@ function showSheet(){
 function followSheet(){
   if(mode!=='read'||!sheetModel)return;
   const {bars,chords,piano,strings,toScore}=sheetModel;
-  const beat=clamp(toScore(position*song.bpm/60),0,bars.length*4-1e-7);
+  const beat=clamp(toScore(position*song.bpm/60)+(isDrum()?1e-8:0),0,bars.length*4-1e-7);
   const bar=Math.floor(beat/4),width=$('sheets').clientWidth;
   if(width<1)return;
-  const cols=Math.min(bars.length,Math.max(1,Math.floor(width/365)));
-  const rows=innerHeight<(piano?1040:950)||innerWidth<540?1:2;
+  const cols=isDrum()?1:Math.min(bars.length,Math.max(1,Math.floor(width/365)));
+  const rows=isDrum()||innerHeight<(piano?1040:950)||innerWidth<540?1:2;
   perPage=cols*rows;
   const part=Math.floor(bar/perPage)*perPage;
   const tag=[sheetCache,width,part,perPage,view.numbers,view.rhythm,view.chords,view.degrees].join(':');
@@ -372,11 +388,11 @@ function followSheet(){
     const w=clamp(Math.floor(width/cols),320,570);
     for(let k=part;k<Math.min(part+perPage,bars.length);k++){
       const events=bars[k],ch=chords[k];
-      const harmony=(view.chords||view.degrees)?'<div class="harmonic">'+
+      const harmony=!isDrum()&&(view.chords||view.degrees)?'<div class="harmonic">'+
         (view.chords?'<b>'+(ch?.name||'—')+'</b>':'')+(view.degrees?'<span>'+(ch?.degree||'—')+'</span>':'')+
         '</div>':'';
-      const svg=Notation.bar({kind:piano?'piano':'tab',strings,events,index:k,width:w,first:k%cols===0,numbers:view.numbers,rhythm:view.rhythm});
-      const description=events.filter(e=>e.pitch!==null&&!e.tieIn).map(e=>pitchName(e.pitch)+
+      const svg=isDrum()?DrumKit.score(track.notes,k):Notation.bar({kind:piano?'piano':'tab',strings,events,index:k,width:w,first:k%cols===0,numbers:view.numbers,rhythm:view.rhythm});
+      const description=isDrum()?DrumEditor.description(k):events.filter(e=>e.pitch!==null&&!e.tieIn).map(e=>pitchName(e.pitch)+
         (piano?'':e.string==null?tr(' 超出指板',' out of range'):
           tr(' '+(e.string+1)+' 弦 '+e.fret+' 品',' string '+(e.string+1)+' fret '+e.fret))).join(tr('，',', '));
       page.push('<button class="bar" id="bar'+k+'" data-bar="'+k+'" aria-label="'+tr('第 '+(k+1)+' 小节 ','Bar '+(k+1)+' ')+(ch&&view.chords?ch.name:'')+' '+description+'">'+harmony+
@@ -407,7 +423,7 @@ $('sheets').onclick=e=>{
   const svg=el.querySelector('svg'),r=svg.getBoundingClientRect();
   const x=(e.clientX-r.left)*svg.viewBox.baseVal.width/r.width;
   const f=e.detail===0?0:clamp((x-svg.dataset.start)/(svg.dataset.end-svg.dataset.start),0,.9999);
-  const offset=Math.floor(f*16+.4)/4;
+  const offset=Math.floor(f*16+(isDrum()?0:.4))/4;
   seekSheet(4*Number(el.dataset.bar)+Math.min(3.75,offset));
 };
 for(const b of $('types').children)b.onclick=()=>{
@@ -428,14 +444,14 @@ function scoreFile(){
   const safe=val=>String(val).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
   const content=bars.map((events,k)=>{
     const ch=chords[k];
-    const heading=(view.chords||view.degrees)?'<h3>'+(view.chords?(ch?.name||'—'):'')+
+    const heading=!isDrum()&&(view.chords||view.degrees)?'<h3>'+(view.chords?(ch?.name||'—'):'')+
       (view.degrees?' <small>'+(ch?.degree||'—')+'</small>':'')+'</h3>':'';
-    const svg=Notation.bar({kind:piano?'piano':'tab',strings,events,index:k,width:410,first:true,numbers:view.numbers,rhythm:view.rhythm});
+    const svg=isDrum()?DrumKit.score(track.notes,k):Notation.bar({kind:piano?'piano':'tab',strings,events,index:k,width:410,first:true,numbers:view.numbers,rhythm:view.rhythm});
     return '<section>'+heading+svg+'</section>';
   }).join('');
   return '<!doctype html><html lang="'+tr('zh-CN','en')+'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+safe(title)+'</title>'+
     '<style>body{max-width:1024px;margin:3% auto;padding:0 2%;color:#27231e;background:#faf7ef;font:16px Georgia,serif}header{border-bottom:2px solid;margin-bottom:20px}h1{font-size:1.6rem}main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 4px}svg{display:block;width:100%;height:auto}section{break-inside:avoid}h3{margin:0;font-size:21px;padding:5px 3%;color:#b44227;border-bottom:1px solid #cfc5b4}small{font:15px monospace;color:#554e42}@media screen and (max-width:640px){main{display:block}section{margin-bottom:18px}}@media print{body{background:white;margin:0}@page{size:A4;margin:15mm}}</style>'+
-    '<header><h1>'+safe(title)+'</h1><p>'+song.bpm+' BPM · '+((view.chords||view.degrees)?tr('参考调性 ','Key ')+Sheet.keys[keyInput.value]+' · ':'')+safe($('sheetInfo').textContent)+'</p></header><main>'+content+'</main></html>';
+    '<header><h1>'+safe(title)+'</h1><p>'+song.bpm+' BPM · '+(!isDrum()&&(view.chords||view.degrees)?tr('参考调性 ','Key ')+Sheet.keys[keyInput.value]+' · ':'')+safe($('sheetInfo').textContent)+'</p></header><main>'+content+'</main></html>';
 }
 bind('saveSheet',()=>{
   const file=new Blob([scoreFile()],{type:'text/html;charset=utf-8'}),link=document.createElement('a');
@@ -481,7 +497,7 @@ function panel(){
   $('play').innerHTML='<i data-icon="'+(running?'pause':'play')+'">'+icon(running?'pause':'play')+'</i><span>'+(running?tr('暂停','Pause'):tr('播放','Play'))+'</span>';
   for(const id of ['play','export','loop','rewind','seek'])$(id).disabled=busy||!totalTime;
   for(const id of ['undo','redo'])$(id).disabled=busy||!(id==='undo'?undo:redo).length;
-  for(const id of ['edit','remove'])$(id).disabled=busy||selected<0||!has;
+  if(!isDrum())for(const id of ['edit','remove'])$(id).disabled=busy||selected<0||!has;
   $('resetBeats').hidden=reading||pitch||busy;
   $('abort').hidden=!busy;
   $('tap').disabled=!has;
@@ -498,6 +514,7 @@ function panel(){
   for(const id of ['addPart','tempo','rate'])$(id).disabled=busy;
   if((track.muted||!track.volume)&&!busy)$('guide').textContent=tr('当前声部已静音，可在乐器栏恢复。','This part is muted. Turn it back on in Instruments.');
   $('save').textContent=!localOK?tr('仅本次可用','Session only'):isDemo()?tr('示例可编辑','Editable demo'):tr('已存至本机','Saved locally');
+  DrumEditor.panel();
   if(reading)showSheet();
   syncTransport();
   $('graph').setAttribute('aria-label',pitch?tr('音高画布。上下键找音，回车记音；左右键选音，删除键删除。','Pitch canvas. Use up or down to hear a pitch, Enter to add it, left or right to select, and Delete to remove.'):tr('旋律预览。按下方按钮依次弹奏。','Melody preview. Tap the button below to play each note in turn.'));
@@ -512,6 +529,7 @@ function indexAt(beat){
 }
 function draw(){
   if(mode==='read'){showSheet();return}
+  if(isDrum()){DrumEditor.draw();return}
   drawGraph();decorateSelection();
 }
 function drawGraph(){
@@ -640,10 +658,18 @@ function showPosition(t,force=false){
   const beat=position*song.bpm/60;
   if(running)lightBeat(Math.floor(beat)%4);
   else if(!freeStop)syncPulse(beat);
-  const idx=indexAt(beat);
+  const idx=indexAt(isDrum()?beat+1e-8:beat);
   if(mode==='read'){
     playing=idx;if(idx>=0)selected=idx;
     followSheet();return;
+  }
+  if(isDrum()){
+    if(force||idx!==playing){
+      playing=idx;
+      DrumEditor.follow(idx,force);
+      wave(Math.max(0,idx)*.8);
+    }
+    return;
   }
   if(isStack()&&(force||running||seekDrag))followTime(beat);
   progress=idx<0?0:clamp((beat-times[idx])/track.notes[idx].span,0,1);
@@ -668,7 +694,7 @@ function play(){
   if(position>=totalTime-.00001)position=cue<totalTime-.00001?cue:0;
   quietPractice();
   running=Music.run(song,{from:position,rate,loop:()=>loop,metronome:()=>metronome,show:showPosition,
-    done:()=>{running=null;lightBeat();playing=-1;position=cue<totalTime?cue:0;wave();render();if(position>0)showPosition(position,true)}});
+    done:()=>{running=null;lightBeat();playing=-1;position=cue<totalTime?cue:0;wave();render();if(position>0||isDrum())showPosition(position,true)}});
   showPosition(position,true);panel();
 }
 function releaseSeek(e){
@@ -785,6 +811,7 @@ function endDrawing(e,cancel=false){
   emptyPitch=d.p;reveal(selected);render();
 }
 function tapBegin(id){
+  if(isDrum())return;
   if(mode!=='beat'||!track.notes.length||drag||record?.down)return;
   stop();playing=-1;Music.wake();
   const now=performance.now();
@@ -824,14 +851,15 @@ function modeTo(m){
   if(mode===m)return;
   if(m==='read'&&!track.notes.length){notice(tr('先在乐器栏选一条有音符的声部','Choose a part with notes first.'));return}
   const was=mode;
-  if(m==='beat'||(was==='beat'&&m!=='read'))stop();
+  if(!isDrum()&&(m==='beat'||(was==='beat'&&m!=='read')))stop();
   cancelTap();tapped=false;mode=m;scrollPos=0;
   if(m==='read')suggestType();
-  if(m==='beat')practice();
+  if(m==='beat'&&!isDrum())practice();
   if(!running)playing=-1;
   reveal(m==='beat'?0:selected);render();if(running)showPosition(position,true);
 }
 function remove(){
+  if(isDrum())return DrumEditor.clear();
   if(selected<0||record||drag)return;
   const [a,b]=chosen();stop();commit(()=>{track.notes.splice(a,b-a+1);selected=Math.min(a,track.notes.length-1);
     if(selected<0)mode='find';reveal(selected);tapped=false});
@@ -855,7 +883,7 @@ bind('resetBeats',()=>{if(!canEdit())return;stop();tapped=false;commit(()=>track
 bind('play',play);
 bind('loop',()=>{loop=!loop;panel();notice(loop?tr('循环已开启','Loop on'):tr('循环已关闭','Loop off'))});
 bind('remove',remove);bind('undo',()=>historyStep(undo,redo));bind('redo',()=>historyStep(redo,undo));
-bind('clear',()=>{stop();scrollPos=0;mode='find';commit(()=>{track.notes=[];selected=-1});notice(tr('已清空，可以撤销','Part cleared. Undo to restore it.'))});
+bind('clear',()=>{stop();scrollPos=0;mode='find';commit(()=>{track.notes=isDrum()?DrumKit.bar():[];selected=isDrum()?0:-1});notice(tr('已清空，可以撤销','Part cleared. Undo to restore it.'))});
 bind('create',()=>{if(!drag)blank()});
 const md=$('modal'),box=$('box');
 let onClose=null;
@@ -897,7 +925,7 @@ function focusPart(i){
   playing=-1;indexNotes();
   const at=indexAt(position*song.bpm/60);
   selected=at>=0?at:track.notes.length-1;
-  reveal(selected);emptyPitch=track.notes[selected]?.p??67;
+  reveal(selected);emptyPitch=isDrum()?67:(track.notes[selected]?.p??67);
 }
 function selectPart(i,idx){
   if(drag||record||!song.parts[i])return;
@@ -905,7 +933,7 @@ function selectPart(i,idx){
   focusPart(i);
   if(reading&&track.notes.length){mode='read';suggestType()}
   if(was){scrollPos=x;follow=null}
-  if(Number.isInteger(idx)){selected=idx;emptyPitch=track.notes[idx].p}
+  if(Number.isInteger(idx)){selected=idx;emptyPitch=isDrum()?67:track.notes[idx].p}
   if(running)playing=indexAt(position*song.bpm/60);
   range=null;save();render();
 }
@@ -983,10 +1011,14 @@ function instrumentDialog(i=null){
   let tone=adding?(track.tone==='keys'?'bass':'keys'):src.tone;
   const at=+(position*song.bpm/60).toFixed(4);
   let offset=src.offset;
-  let content=options(toneNames,tone,'picks')+'<p class="listenTip">'+tr('点乐器试听音色','Tap an instrument to hear it.')+'</p>';
+  // A drum kit has a polyphonic grid. Never reinterpret written notes as drum keys.
+  const allowed=adding||!partCount(src)?toneNames:Object.fromEntries(
+    Object.entries(toneNames).filter(([k])=>(k==='drums')===isDrum(src)));
+  let content=options(allowed,tone,'picks')+'<p class="listenTip">'+tr('点乐器试听音色','Tap an instrument to hear it.')+'</p>';
   if(adding){
     if(track.notes.length)content+='<label class="check"><input id="copyPart" type="checkbox">'+
-      tr('复制当前'+(range?'选段':'旋律')+'和节奏',range?'Copy selection with rhythm':'Copy melody with rhythm')+'</label>';
+      (isDrum()?range?tr('复制选中的鼓点','Copy drum selection'):tr('复制当前鼓点','Copy drum pattern'):
+      tr('复制当前'+(range?'选段':'旋律')+'和节奏',range?'Copy selection with rhythm':'Copy melody with rhythm'))+'</label>';
     if(at>0)content+='<label class="check"><input id="atPlayhead" type="checkbox">'+
       tr('从播放位置加入（','Start at playhead (')+position.toFixed(2)+tr(' 秒）',' s)')+'</label>';
   }else{
@@ -995,7 +1027,18 @@ function instrumentDialog(i=null){
   content+='<div class="dialogActions">'+(!adding&&song.parts.length>1?'<button class="plain" id="drop">'+tr('移除声部','Remove part')+'</button>':'')+
     '<button class="primary" id="setPart">'+(adding?tr('添加声部','Add part'):tr('完成','Done'))+'</button></div>';
   modal(adding?tr('添加乐器','Add instrument'):tr('声部 ','Part ')+fmt(i+1)+' · '+toneNames[src.tone],content);
-  choose('picks',k=>{tone=k;Music.hear(track.notes[selected]||baseNote(67),newPart(k))});
+  function showCopy(){
+    const el=$('copyPart');
+    if(el)el.parentElement.hidden=isDrum()!==(tone==='drums');
+    box.querySelector('.listenTip').textContent=tone==='drums'?
+      tr('每小节 16 格，同一格可以叠加多种鼓声。','16 steps per bar. Layer different drums on one step.'):
+      tr('点乐器试听音色','Tap an instrument to hear it.');
+  }
+  showCopy();
+  choose('picks',k=>{
+    tone=k;showCopy();
+    Music.hear(k==='drums'?{p:36}:isDrum()?baseNote(67):track.notes[selected]||baseNote(67),newPart(k));
+  });
   if(!adding){
     const show=pairFn('offset',.25,offset,0,Math.max(2048,offset+50),v=>
       tr('晚 '+(+v.toFixed(2))+' 拍','+'+(+v.toFixed(2))+(v===1?' beat':' beats')),v=>offset=v);
@@ -1009,15 +1052,16 @@ function instrumentDialog(i=null){
   }
   bind('setPart',()=>{
     if(adding){
-      const clone=$('copyPart')?.checked,here=$('atPlayhead')?.checked;
+      const clone=$('copyPart')?.checked&&isDrum()===(tone==='drums'),here=$('atPlayhead')?.checked;
       const p={...newPart(tone),scale:track.scale,offset:here?at:0};
-      if(clone){p.notes=copy(range?pickedNotes():track.notes);p.shift=track.shift}
+      if(clone){p.notes=copy(range?pickedNotes():track.notes);p.shift=track.shift;if(isDrum(p))DrumEditor.pad(p.notes)}
       close();
       commit(()=>{song.parts.push(p);focusPart(song.parts.length-1);stacked=true},true,true);
       notice(tr('已添加','Added ')+toneNames[tone]);
     }else{
       close();
-      if(tone!==src.tone||offset!==src.offset)commit(()=>{Object.assign(src,{tone,offset});focusPart(i)},true,true);
+      if(tone!==src.tone||offset!==src.offset)commit(()=>{if(isDrum(src)!==(tone==='drums'))Object.assign(src,{shift:0,notes:newPart(tone).notes});
+        Object.assign(src,{tone,offset});focusPart(i)},true,true);
     }
   });
 }
@@ -1060,14 +1104,21 @@ function showClip(){
   }
   $('whole').textContent=range?tr('取消选段','Deselect'):tr('全选','Select all');
   const count=b-a+1, beats=n?+(times[b+1]-times[a]).toFixed(2):0;
-  $('clipSummary').textContent=n?tr(count+' 个音 · '+beats+' 拍',phraseCount(count)+' · '+phraseCount(beats,'beat'))
+  const kit=isDrum(),unit=kit?'step':'note';
+  $('fromN').setAttribute('aria-label',tr('选段起点','First '+unit));
+  $('toN').setAttribute('aria-label',tr('选段终点','Last '+unit));
+  const hits=kit?DrumKit.hitCount(pickedNotes()):0;
+  if(kit)$('remove').disabled=!hits;
+  $('clipSummary').textContent=kit?tr(count+' 格 · '+hits+' 次敲击',phraseCount(count,'step')+' · '+phraseCount(hits,'hit')):n?tr(count+' 个音 · '+beats+' 拍',phraseCount(count)+' · '+phraseCount(beats,'beat'))
     :tr('在画布上写下第一个音','Add a note on the canvas');
-  $('paste').disabled=!!record||!stash.length;
-  $('pasteTail').disabled=!!record;
+  const mismatch=stash.length>0&&isDrum()!==Array.isArray(stash[0].hits);
+  $('paste').disabled=!!record||!stash.length||mismatch;
+  $('pasteTail').disabled=!!record||mismatch;
   $('clipboard').hidden=!stash.length;
   if(stash.length){
-    $('clipLabel').textContent=tr('已复制 '+stash.length+' 个音',phraseCount(stash.length)+' copied');
-    $('clipPreview').innerHTML=spark(stash);
+    $('clipLabel').textContent=mismatch?tr('请选择同类声部粘贴',isDrum()?'Paste into a melody part':'Paste into a drum part'):
+      stash[0].hits?tr('已复制 '+stash.length+' 格',phraseCount(stash.length,'step')+' copied'):tr('已复制 '+stash.length+' 个音',phraseCount(stash.length)+' copied');
+    $('clipPreview').innerHTML=stash[0].hits?DrumEditor.spark(stash):spark(stash);
   }
 }
 function setRange(a,b){
@@ -1082,12 +1133,14 @@ function rememberNotes(notes){
   if(!notes.length)return;
   stash=copy(notes);showClip();
   try{sessionStorage.setItem('ink.clip',JSON.stringify(stash))}catch{}
+  if(notes[0].hits)return notice(tr('已复制 '+notes.length+' 格',phraseCount(notes.length,'step')+' copied'));
   notice(tr('已复制 '+notes.length+' 个音，可切换乐器粘贴',phraseCount(notes.length)+' copied. Paste into any part.'));
 }
 try{const s=JSON.parse(sessionStorage.getItem('ink.clip')||'[]');if(Array.isArray(s))stash=s}catch{}
 bind('copy',()=>rememberNotes(pickedNotes()));
 function insertClip(notes,start,remove=0){
-  if(!notes.length||drag||record)return;
+  if(!notes.length||drag||record||isDrum()!==Array.isArray(notes[0].hits))return;
+  if(isDrum())return DrumEditor.paste(notes,start);
   stop(false);range=null;
   commit(()=>{
     track.notes=track.notes.slice(0,start).concat(copy(notes),track.notes.slice(start+remove));
@@ -1142,7 +1195,8 @@ function overview(){
     const stride=Math.max(1,Math.floor(part.notes.length/w));
     for(let i=0;i<part.notes.length;i+=stride){
       const n=part.notes[i],x=allStarts[k][i]/beats*w;
-      const y=lane*(k+.1+.68*(74-n.p)/14);
+      if(isDrum(part)&&!n.hits.length)continue;
+      const y=lane*(k+(isDrum(part) ? .42 : .1+.68*(74-n.p)/14));
       out.push('<rect fill="'+paint(k)+'" opacity="'+(part.muted?.2:k===song.active?1:.72)+'" x="'+x+'" y="'+y+'" width="'+Math.max(1,n.len*w/beats)+'" height="'+Math.max(1.5,Math.min(6,lane*.18))+'" rx=".8"/>');
     }
   });
@@ -1357,7 +1411,7 @@ function arrangeView(){
   box.innerHTML=ideaTabs('arrange');
   bind('tips',showTips);bind('roll',()=>randomView(true));
   md.scrollTop=0;
-  const indices=song.parts.map((_,i)=>i).filter(i=>song.parts[i].notes.length);
+  const indices=song.parts.map((_,i)=>i).filter(i=>!isDrum(song.parts[i])&&song.parts[i].notes.length);
   const silent=i=>song.parts[i].muted||song.parts[i].volume===0;
   if(!indices.length){
     box.insertAdjacentHTML('beforeend','<p>'+tr('先写一句旋律，再让所有乐器一起变化。','Write a phrase first, then try variations across all parts.')+'</p><button id="starter" class="plain">'+tr('试试灵感开头','Try a suggested opening')+'</button>');
@@ -1689,6 +1743,7 @@ function drawAll() {
   // Include the neighbours just outside the window for continuous contours.
   for (const part of order) {
     const t = song.parts[part], starts = allStarts[part], front = part === current;
+    if (isDrum(t)) continue;
     const points = [], color = paint(part), muted = t.muted || !t.volume;
     const count = t.notes.length + (front && adding ? 1 : 0);
     for (let i = Math.max(0, scoreColumn(starts, scrollPos) - 1); i < count; i++) {
@@ -1717,6 +1772,14 @@ function drawAll() {
     '<circle cx="'+q.x+'" cy="'+q.y+'" r="'+r+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+width+'"/>');
   const clip = '<g clip-path="url(#scoreClip)">';
   out.push('<defs><clipPath id="scoreClip"><rect x="'+left+'" width="'+(right-left)+'" height="'+h+'"/></clipPath></defs>',clip);
+  song.parts.forEach((p,k)=>{
+    if(!isDrum(p))return;
+    const starts=allStarts[k];
+    for(let i=Math.max(0,scoreColumn(starts,scrollPos));i<p.notes.length&&starts[i]<scrollPos+span;i++){
+      const n=p.notes[i];
+      if(n.hits.length)rect(xFor(starts[i]),bottom+3,2,n.accents.length?10:6,paint(k)+(p.muted||!p.volume?'55':'bb'));
+    }
+  });
   if (hot) rect(hot.x, 0, hot.size, h-25, ink+'10');
   if (hover >= 0 && !running && !drag && hover <= n) {
     rect(xFor(times[hover]), 0, (track.notes[hover]?.span || 1)*dx, h-25, ink+'13');
@@ -1834,13 +1897,17 @@ function pulseHint(){
 }
 function tempoDialog(fromAlignment=false){
   if(!canEdit())return;
-  const current=song.bpm, resume=!!running, again=!!freeStop, has=!!totalTime;
+  const current=song.bpm, resume=!!running, again=!!freeStop, has=!!noteCount(song);
   const hint=pulseHint(), chosenRange=range?.slice();
-  let value=fromAlignment&&hint?hint.bpm:current,taps=[],lockTime=true;
+  let value=fromAlignment&&hint?hint.bpm:current,taps=[],lockTime=has;
+  const useHint=hint?.grid?tr('匹配鼓组','Match drums'):tr('采用推荐','Use estimate');
   const recommendation=hint?
-    '<div id="reference"><div><b>'+tr('推荐 ','Suggested ')+hint.bpm+' BPM</b><small>'+tr('根据当前声部的 '+hint.count+' 个起音估算','Based on '+hint.count+' note starts in this part')+(hint.confidence==='low'?tr('，仅供参考',' (rough estimate)'):'')+'</small></div>'+
-    '<button id="useTempo" class="plain">'+tr('采用推荐','Use estimate')+'</button></div>':
-    '<p id="noHint">'+(track.notes.length<4?tr('在当前声部敲出至少 4 个音，就能估算速度。','Tap at least 4 notes in this part to estimate the tempo.'):tr('这段节奏较自由，试试跟着心里的拍子点几下。','The timing varies. Tap along to set the beat.'))+'</p>';
+    '<div id="reference"><div><b>'+(hint.grid?tr('鼓组 ','Drums '):tr('推荐 ','Suggested '))+hint.bpm+' BPM</b><small>'+
+    (hint.grid?tr('按每拍 4 格计算。整曲变速可一起调整鼓点。','Four steps per beat. Use Change speed to change the drum tempo too.'):
+      tr('根据当前声部的 '+hint.count+' 个起音估算','Based on '+hint.count+' note starts in this part')+(hint.confidence==='low'?tr('，仅供参考',' (rough estimate)'):''))+
+    '</small></div><button id="useTempo" class="plain">'+useHint+'</button></div>':
+    '<p id="noHint">'+(isDrum()?tr('鼓组速度超出了节拍器范围。','Drum tempo is outside the metronome range.'):
+      track.notes.length<4?tr('在当前声部敲出至少 4 个音，就能估算速度。','Tap at least 4 notes in this part to estimate the tempo.'):tr('这段节奏较自由，试试跟着心里的拍子点几下。','The timing varies. Tap along to set the beat.'))+'</p>';
   modal(tr('速度与节拍器','Tempo and metronome'),
     (has?options({keep:tr('保持原速','Keep timing'),speed:tr('整曲变速','Change speed')},'keep','speedMode'):'')+
     recommendation+pair('speed')+
@@ -1858,8 +1925,8 @@ function tempoDialog(fromAlignment=false){
       tr('所有声部一起变速。全曲从 '+totalTime.toFixed(2)+' 秒变为 '+time.toFixed(2)+' 秒。','All parts change speed together. Total length goes from '+totalTime.toFixed(2)+' s to '+time.toFixed(2)+' s.');
     $('resetSpeed').disabled=value===current;
     if(hint){
-      const picked=value===hint.bpm&&lockTime;
-      $('useTempo').textContent=picked?tr('已选用','In use'):tr('采用推荐','Use estimate');
+      const picked=value===hint.bpm&&(lockTime||!has);
+      $('useTempo').textContent=picked?tr('已选用','In use'):useHint;
       $('useTempo').disabled=picked;
     }
     if(has)for(const b of $('speedMode').children)b.setAttribute('aria-pressed',b.dataset.val===(lockTime?'keep':'speed'));
@@ -1872,7 +1939,7 @@ function tempoDialog(fromAlignment=false){
   const setPair=pairFn('speed',1,value,40,220,v=>v+' BPM',v=>set(v));
   $('speed').oninput=e=>set(+e.target.value);
   if(has)choose('speedMode',mode=>{lockTime=mode==='keep';set(value)});
-  if(hint)bind('useTempo',()=>{lockTime=true;set(hint.bpm)});
+  if(hint)bind('useTempo',()=>{lockTime=has;set(hint.bpm)});
   bind('resetSpeed',()=>set(current));
   bind('tapSpeed',()=>{
     endSnippet();
@@ -1880,7 +1947,7 @@ function tempoDialog(fromAlignment=false){
     if(taps.length&&now-taps.at(-1)>1850)taps=[];
     taps.push(now);if(taps.length>6)taps.shift();
     if(taps.length>1)set(clamp(Math.round(60000*(taps.length-1)/(now-taps[0])),40,220),true);
-    $('tapSpeed').textContent=tr('已敲 '+taps.length+' 下',taps.length+(taps.length===1?' tap':' taps'));Music.hear({p:72},track);
+    $('tapSpeed').textContent=tr('已敲 '+taps.length+' 下',taps.length+(taps.length===1?' tap':' taps'));Music.hear({p:isDrum()?42:72},track);
   });
   const draft=()=>lockTime?Tempo.regrid(song,value):{...song,bpm:value};
   if(has)bind('testTempo',()=>{
@@ -1910,7 +1977,7 @@ function tempoDialog(fromAlignment=false){
 }
 bind('tempo',()=>tempoDialog());
 bind('edit',()=>{
-  if(selected<0)return;
+  if(isDrum()||selected<0)return;
   const n=copy(track.notes[selected]),rows=useRows();
   const idx=rows.indexOf(n.p);let gap=n.span-n.len;
   modal(tr('第 '+(selected+1)+' 个音','Note '+(selected+1)),'<b>'+tr('音高','Pitch')+'</b>'+pair('p')+'<b>'+tr('发声时长','Duration')+'</b>'+pair('dur')+'<b>'+tr('之后停顿','Rest after note')+'</b>'+pair('gap')+'<button id="duplicate" class="plain">'+tr('在后面加一个相同的音','Duplicate note')+'</button>'+done());
@@ -1961,7 +2028,8 @@ function listenDraft(button,score,from=0,click=()=>false,onTime=()=>{},previewRa
 }
 function timingDialog(){
   if(!canEdit()||!totalTime)return;
-  const partIndex=track.notes.length?song.active:song.parts.findIndex(p=>p.notes.length);
+  const partIndex=track.notes.length&&track.tone!=='drums'?song.active:song.parts.findIndex(p=>p.tone!=='drums'&&p.notes.length);
+  if(partIndex<0)return notice(tr('鼓点已在格线上','Drums are already on the grid.'));
   const src=song.parts[partIndex], unit=60/song.bpm, ms=1000*unit;
   const region=track.notes.length&&range?chosen():null;
   const choices={...(region?{selection:tr('选段','Selection')}:{}),...(track.notes.length?{track:tr('当前声部','This part')}:{}),...(song.parts.length>1?{all:tr('全部声部','All parts')}:{})};
@@ -2064,7 +2132,7 @@ function timingDialog(){
         for(let i=lo;i<part.notes.length&&at[i]<windowEnd;i++){
           const t=at[i];
           const n=part.notes[i],right=Math.min(windowEnd,t+n.len);
-          if(n.p!==null&&right>windowStart){
+          if(n.p!==null&&(!n.hits||n.hits.length)&&right>windowStart){
             const left=x(Math.max(t,windowStart));
             const highlight=manual?i===idx:scope!=='selection'||(i>=region[0]&&i<=region[1]);
             const color=line?(parts.length>1?paint(p):'#b23f25'):'#6f685e';
@@ -2314,7 +2382,9 @@ function versionDialog(){
       if(a.notes.length!==b.notes.length){if(!delta)result.add(tr('音符分配','notes per part'));continue}
       for(let j=0;j<a.notes.length;j++){
         const x=a.notes[j],y=b.notes[j];
-        if(x.p!==y.p)result.add(tr('音高','pitch'));
+        if(isDrum(a)||isDrum(b)){
+          if(JSON.stringify([x.hits,x.accents])!==JSON.stringify([y.hits,y.accents]))result.add(tr('鼓点','drum hits'));
+        }else if(x.p!==y.p)result.add(tr('音高','pitch'));
         if(x.span!==y.span||x.len!==y.len)result.add(tr('节奏','rhythm'));
       }
     }
@@ -2390,7 +2460,8 @@ function library(){
 }
 bind('folder',library);
 bind('export',()=>{
-  if(!song.parts.some(p=>!p.muted&&p.volume&&p.notes.length)){notice(tr('请先打开有音符的声部','Unmute a part with notes and turn up its volume first.'));return}
+  if(!noteCount(song)){notice(tr('先加一个音或鼓点','Add a note or a drum hit first.'));return}
+  if(!song.parts.some(p=>!p.muted&&p.volume&&partCount(p))){notice(tr('请先打开有音符的声部','Unmute a part with notes and turn up its volume first.'));return}
   const files=[];
   modal(tr('导出旋律','Export'),'<p id="summary"></p><div id="links"></div><p id="wavInfo" aria-live="polite">'+tr('正在制作音频…','Rendering audio…')+'</p><p>'+tr('按作品原速导出，跳过静音声部。WAV 保留合奏音色，MIDI 可分轨编辑。','Exports use the original tempo and skip muted parts. WAV preserves the sound of your mix. MIDI lets you edit individual tracks.')+'</p>',()=>{setTimeout(()=>files.forEach(u=>URL.revokeObjectURL(u)),45000)});
   const current=copy(song),name=song.title.replace(/[\\/:*?"<>|]/g,'_');
@@ -2435,6 +2506,8 @@ bind('help',()=>{
        '<b>Display and language</b><br>Use the eye icon to show or hide instruments, the overview, tips and score markings. Use the language button in the top bar to switch between English and Simplified Chinese. This browser remembers your preferences.'),
     tr('<b>加一件乐器</b><br>点乐器栏的「＋」加入新乐器。可以复制旋律改出和声，也可以先拖动进度，从那里加入。点名称切换声部，用滑杆调音量，点喇叭静音。「···」可换音色或移除声部。',
        '<b>Add an instrument</b><br>Tap + in the instrument panel. Copy the melody to build a harmony, or drag the playhead first to start the new part there. Tap a name to select that part. Drag its volume slider or tap the speaker to mute. Open the three-dot menu to change instruments or remove a part.'),
+    tr('<b>架子鼓</b><br>点乐器栏的「＋」，选「架子鼓」。点行名试听，点格子添加或取消鼓点。同列可以叠加不同鼓声。点「全部 14 行」找脚踩镲、军鼓幽灵音等奏法。开启「重音」或按住 Shift 点格子，只改变这一下的力度。「打击垫」可以跟着伴奏试打，不会录入。鼓谱上带圈的鼓点是重音。',
+       '<b>Drum kit</b><br>Tap + in Parts and choose Drum kit. Tap a row name to listen or a cell to add or remove a hit. Stack hits in the same column. All 14 reveals the pedal hi-hat, ghost snare and other sounds. Use Accent or Shift-click to change a single hit. Play along on Pads without recording. Rings on the drum score mark accents.'),
     tr('<b>看合奏</b><br>点「全部声部」，用不同颜色显示各声部实际音高和发声时间。可以直接点另一声部的音切换。再次点击回到单独编辑。',
        '<b>See all parts</b><br>Tap All parts to see each part in its own color, at its sounding pitch and time. Tap another part’s note to select it. Tap All parts again to edit a single part.'),
     tr('<b>键盘</b><br>上下键试听，回车在末尾加音，左右键选择已有音，删除键删除。空格控制播放，在敲节奏时用空格敲击。用 Shift 加点击选择一段，或直接输入起止编号。Ctrl / ⌘ 加 C、V 可跨声部复制、粘贴。',
@@ -2462,9 +2535,10 @@ document.addEventListener('keydown',e=>{
   }
   if(e.key==='Escape'){quietPractice();stop();cancelTap();render();return}
   if(e.key===' '){
-    if(e.target.tagName==='BUTTON'&&e.target!==tap&&e.target.matches(':focus-visible')&&(mode!=='beat'||e.target.id==='language')&&!e.target.classList.contains('bar'))return;
-    e.preventDefault();if(!e.repeat){if(mode==='beat')tapBegin('kbd');else play()}return
+    if(e.target.tagName==='BUTTON'&&e.target!==tap&&e.target.matches(':focus-visible')&&(mode!=='beat'||isDrum()||e.target.id==='language')&&!e.target.classList.contains('bar'))return;
+    e.preventDefault();if(!e.repeat){if(mode==='beat'&&!isDrum())tapBegin('kbd');else play()}return
   }
+  if(isDrum()&&mode!=='read'&&!e.ctrlKey&&!e.metaKey)return DrumEditor.onKey(e);
   if(mode!=='find'||e.ctrlKey||e.metaKey||record)return;
   const keys=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Delete','Backspace','Enter'];
   if(!keys.includes(e.key)||(e.key==='Enter'&&e.target.tagName==='BUTTON'))return;
@@ -2497,6 +2571,7 @@ window.addEventListener('pagehide',()=>{suspend();stopRandom();if(randomSession)
 window.addEventListener('blur',suspend);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
 new ResizeObserver(()=>{if(!drag){reveal(record?.i??(playing>=0?playing:selected));draw()}}).observe(graph);
+DrumEditor.setup();
 document.fonts.ready.then(draw);
 reveal(selected);render();
 
