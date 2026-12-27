@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f3e9">
 <meta name="description" content="Find notes by ear, tap the rhythm and turn your melody into a score." data-zh-content="听着找音，跟着敲节奏。一个用手指写旋律的随身乐器。">
+<meta property="og:title" content="Melody Ink · 音迹">
+<meta property="og:description" content="听着找音，跟着敲节奏。用手机或电脑写下你的第一段旋律。">
 <title data-zh="音迹 · Melody Ink">Melody Ink</title>
 <link rel="icon" href="./mark.svg">
 <link rel="preload" href="./fonts/BebasNeue_400Regular.ttf" as="font" type="font/ttf" crossorigin>
@@ -52,6 +54,34 @@
     <div><h1 id="headline"></h1><p id="guide"></p></div>
     <button id="settings"><i data-icon="tune"></i><span id="modeLabel">Natural</span><i data-icon="chevron"></i></button>
     <button id="abort" hidden data-zh="取消重敲">Cancel</button>
+   </div>
+   <div id="quickStart">
+    <div class="startActions">
+     <button id="testSound" data-zh="试音"><i data-icon="speaker"></i>Test sound</button>
+     <button id="quickGuide" aria-controls="firstPhrase" aria-expanded="false" data-zh="三步上手"><i data-icon="question"></i>Quick start</button>
+     <button id="quickDemo" data-zh="打开示例">Open demo</button>
+     <small id="bankLoading" data-zh="音色加载中，可先试音">Loading samples. You can play now.</small>
+     <small id="bankError" hidden data-zh="暂用合成音色，联网后刷新可重试">Using synth sounds. Reload when online to retry.</small>
+    </div>
+    <div id="audioCheck" role="status" hidden>
+     <div><strong id="soundSent" data-zh="听到一个音了吗？">Did you hear a note?</strong>
+      <strong id="soundFail" hidden data-zh="声音还没启动，请再点一次试音。">Audio paused. Tap Test sound again.</strong>
+      <span data-zh="没听到？调高媒体音量，关闭 iPhone 静音，检查蓝牙输出，再点试音。">If silent, raise media volume, turn off iPhone Silent Mode, check Bluetooth output and retry.</span>
+     </div>
+     <button id="endCheck" aria-label="Dismiss audio tips" data-zh-aria-label="关闭试音提示">×</button>
+    </div>
+    <div id="firstPhrase" hidden>
+     <div class="lessons" id="noteGuide">
+      <div><button id="tryPitch" data-zh="找音高"><b>01</b>Pitch</button><p data-zh="在空白处上下滑，松手记一个音。再往右加两个音。">Slide to find a note. Release, then add two more to its right.</p></div>
+      <div><button id="tryTap" data-zh="敲节奏"><b>02</b>Rhythm</button><p data-zh="点「敲节奏」，每个音敲一下。试试两短一长。">Tap once per note. Try two short taps and a long press.</p></div>
+     </div>
+     <div class="lessons" id="padGuide" hidden>
+      <div><button id="tryPads" data-zh="打击垫"><b>01</b>Pads</button><p data-zh="先试打底鼓和军鼓。点录制，数四拍后开始敲。">Try the kick and snare. Press Record, count four clicks, then start tapping.</p></div>
+      <div><button id="tryGrid" data-zh="鼓点网格"><b>02</b>Drum grid</button><p data-zh="停下录制。点亮格删掉错拍，点空格补上鼓点。">Stop recording. Tap a lit cell to erase a hit, or an empty one to add it.</p></div>
+     </div>
+     <div><button id="lessonPlay"><b>03</b><span id="tryPlay" data-zh="播放">Play</span></button><p data-zh="听听效果。点乐器栏的「＋」，加一条贝斯或鼓轨。">Listen back. Use + in Parts to add bass or drums.</p></div>
+     <button id="endGuide" aria-label="Close quick start" data-zh-aria-label="关闭教程">×</button>
+    </div>
    </div>
    <div id="desk">
     <aside id="mixer" aria-label="Instruments and volume" data-zh-aria-label="乐器与音量">
@@ -107,7 +137,7 @@
     <div id="surface">
     <div id="graph" role="application" tabindex="0" aria-label="Pitch editor. Use up and down to find a note, Enter to add, left and right to select and Delete to remove." data-zh-aria-label="音高画布。按上下方向键找音，回车加入；左右选择音符，删除键删除。">
       <svg id="score" aria-hidden="true"></svg>
-      <div id="blank" hidden><i data-icon="finger"></i><span data-zh="按住这里，试试第一个音">Press and hold to find your first note</span></div>
+      <div id="blank" hidden><i data-icon="finger"></i><span data-zh="按住这里，试试第一个音">Hold to find a note</span></div>
       <span id="feedback" hidden></span>
     </div>
     <div id="rhythm" hidden>
@@ -184,7 +214,6 @@
 <dialog id="modal" aria-labelledby="dialogTitle"><div class="dialogHead"><h2 id="dialogTitle"></h2><button id="close" aria-label="Close" data-zh-aria-label="关闭"><i data-icon="close"></i></button></div><div id="box"></div></dialog>
 <div id="message" role="status" aria-live="polite"></div>
 <script src="i18n.js"></script>
-<script src="bank.js"></script>
 <script src="drum-bank.js"></script>
 <script src="voice.js"></script>
 <script src="music.js"></script>
@@ -199,5 +228,6 @@
 <script src="drum-take.js"></script>
 <script src="drum-recorder.js"></script>
 <script src="drum-editor.js"></script>
+<script id="sampleBank" async src="bank.js"></script>
 <script src="app.js"></script>
 </body></html>

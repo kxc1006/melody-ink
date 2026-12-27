@@ -73,15 +73,27 @@ example.parts.push({...newPart('bass'),volume:.66,notes:[0,2,4,6,7].map((i,k,ids
   return {p:demo.notes[i].p,span,len:span*.73};
 })});
 let shelf=[],song,track,showNames=false,localOK=true;
+function freshTitle(){
+  let n=1;
+  const prefix=tr('旋律 ','Melody ');
+  while(shelf.some(s=>s.title===prefix+fmt(n)))n++;
+  return prefix+fmt(n);
+}
+function freshMelody(){
+  return {id:idOf(),title:freshTitle(),bpm:96,parts:[newPart()],active:0};
+}
 try{
   const lib=JSON.parse(localStorage.getItem(KEY)||localStorage.getItem(STORE)||'{}');
   if(Array.isArray(lib.shelf))shelf=lib.shelf.map(convert);
-  song=copy(shelf.find(x=>x.id===lib.active)||example);
+  song=copy(shelf.find(x=>x.id===lib.active)||freshMelody());
   showNames=!!lib.names;
-}catch{song=copy(example);localOK=false}
+}catch{song=freshMelody();localOK=false}
 // An invitation starts on a blank drum part, leaving saved songs intact.
 // Once edited, reopening this tab should restore the new project.
-let padEntry=new URLSearchParams(location.search).get('play')==='drums';
+const entryParams=new URLSearchParams(location.search);
+let padEntry=entryParams.get('play')==='drums';
+let blankEntry=entryParams.get('start')==='blank';
+if(blankEntry)song=freshMelody();
 if(padEntry)song={id:idOf(),title:tr('鼓点练习','Drum sketch'),bpm:96,parts:[newPart('drums')],active:0};
 const isDemo=()=>song.id==='demo';
 track=song.parts[song.active];
@@ -106,11 +118,11 @@ function storeLocally(){
   catch{if(localOK)notice(tr('本机空间不足，请导出保存','Storage full. Export a copy to keep your work.'));localOK=false}
 }
 function save(){
-  if(padEntry){
-    padEntry=false;
+  if(padEntry||blankEntry){
+    padEntry=blankEntry=false;
     try{
       const url=new URL(location.href);
-      url.searchParams.delete('play');url.searchParams.delete('lang');
+      url.searchParams.delete('play');url.searchParams.delete('start');
       history.replaceState(history.state,'',url.href);
     }catch{}
   }
@@ -193,10 +205,10 @@ function changeTrack(x){
   reveal(selected);save();render();
 }
 function blank(){
-  let n=1;
-  const prefix=tr('旋律 ','Melody ');
-  while(shelf.some(s=>s.title===prefix+fmt(n)))n++;
-  changeTrack({id:idOf(),bpm:song.bpm,title:prefix+fmt(n),active:0,parts:[{...newPart(track.tone),scale:track.scale}]});
+  const draft=freshMelody();
+  draft.bpm=song.bpm;
+  draft.parts[0]={...newPart(track.tone),scale:track.scale};
+  changeTrack(draft);
 }
 function reveal(i){follow=i;hover=-1}
 function pitchName(n){return ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][n%12]+(Math.floor(n/12)-1)}
@@ -525,7 +537,8 @@ function panel(){
   }
   for(const id of ['addPart','tempo','rate'])$(id).disabled=busy;
   if((track.muted||!track.volume)&&!busy)$('guide').textContent=tr('当前声部已静音，可在乐器栏恢复。','This part is muted. Turn it back on in Instruments.');
-  $('save').textContent=!localOK?tr('仅本次可用','Session only'):isDemo()?tr('示例可编辑','Editable demo'):tr('已存至本机','Saved locally');
+  $('save').textContent=!localOK?tr('仅本次可用','Session only'):isDemo()?tr('示例可编辑','Editable demo'):!shelf.some(x=>x.id===song.id)?tr('编辑后自动保存','Autosaves on edit'):tr('已存至本机','Saved locally');
+  updateStart(busy);
   DrumEditor.panel();
   if(reading)showSheet();
   syncTransport();
@@ -845,7 +858,7 @@ function tapEnd(id){
   const i=record.i,n=record.notes[i],f=song.bpm/60;
   const held=clamp((performance.now()-record.onset)/1000,.075,8);
   n.len=held*f;record.down=false;
-  Music.hush();$('tap').classList.remove('down');
+  Music.hush(.075);$('tap').classList.remove('down');
   if(i+1===track.notes.length){
     // No next onset to mark the end of the last note. Give quick taps a natural tail.
     const prev=i?record.notes[i-1].span:1;
@@ -1612,7 +1625,7 @@ function collectPlayed(r){
 function beginRoll(){
   endSnippet();
   const r=randomSession;if(!r||r.timer)return;
-  const c=r.context=Music.wake();r.next=c.currentTime+.02;
+  const c=r.context=Music.wake();if(!c)return;r.next=c.currentTime+.02;
   const pump=()=>{
     if(!r.timer)return;
     collectPlayed(r);
@@ -2463,7 +2476,7 @@ function library(){
       b.onclick=()=>{
         modal(tr('删除这首旋律？','Delete this melody?'),'<p id="warning"></p><div class="pair"><button class="plain" id="cancelTrash">'+tr('取消','Cancel')+'</button><button id="trash" class="primary">'+tr('确认删除','Delete')+'</button></div>');
         $('warning').textContent=tr('《'+s.title+'》及其所有版本将从本机删除，删除后无法撤销。','This will permanently delete “'+s.title+'” and all its versions from this browser.');
-        bind('cancelTrash',library);bind('trash',()=>{for(const item of Versions.list(s.id))Versions.remove(s.id,item.id);shelf=shelf.filter(x=>x.id!==s.id);if(song.id===s.id)changeTrack(shelf[0]||example);storeLocally();library()})
+        bind('cancelTrash',library);bind('trash',()=>{for(const item of Versions.list(s.id))Versions.remove(s.id,item.id);shelf=shelf.filter(x=>x.id!==s.id);if(song.id===s.id)changeTrack(shelf[0]||freshMelody());storeLocally();library()})
       };
       row.append(b)
     }
@@ -2493,7 +2506,8 @@ bind('export',()=>{
     }
   }
   link(Music.midi(current),'mid',tr('下载 MIDI 音符','Download MIDI'));
-  Music.wav(current).then(blob=>{if(!links.isConnected||!md.open)return;link(blob,'wav',tr('下载 WAV 音频','Download WAV'));note.textContent=''}).catch(()=>{note.textContent=tr('当前浏览器无法生成 WAV，请尝试导出 MIDI。','This browser could not render WAV audio. Try exporting MIDI.')});
+  const basic=!window.InkPlayer&&current.parts.some(p=>!isDrum(p)&&!p.muted&&p.volume&&p.notes.length);
+  Music.wav(current).then(blob=>{if(!links.isConnected||!md.open)return;link(blob,'wav',tr('下载 WAV 音频','Download WAV'));note.textContent=basic?tr('本次 WAV 使用合成音色，音色库载入后可重新导出。','This WAV uses synth sounds. Export again when the samples finish loading.'):''}).catch(()=>{note.textContent=tr('当前浏览器无法生成 WAV，请尝试导出 MIDI。','This browser could not render WAV audio. Try exporting MIDI.')});
 });
 bind('help',()=>{
   const sections=[
@@ -2585,6 +2599,59 @@ window.addEventListener('pagehide',()=>{suspend();stopRandom();if(randomSession)
 window.addEventListener('blur',suspend);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
 new ResizeObserver(()=>{if(!drag){reveal(record?.i??(playing>=0?playing:selected));draw()}}).observe(graph);
+// Keep the tutorial on the canvas. Opening it never edits or plays a score.
+function setGuide(open){
+  $('firstPhrase').hidden=!open;
+  $('quickGuide').setAttribute('aria-expanded',String(open));
+  if(!open && entryParams.has('guide'))removeEntry('guide');
+}
+function removeEntry(name){
+  try{
+    const url=new URL(location.href);
+    url.searchParams.delete(name);
+    history.replaceState(history.state,'',url.href);
+  }catch{}
+}
+function updateStart(busy){
+  $('quickStart').inert=busy||DrumRecorder.active();
+  $('noteGuide').hidden=isDrum();
+  $('padGuide').hidden=!isDrum();
+  $('quickDemo').hidden=isDemo();
+  $('lessonPlay').disabled=!totalTime;
+  $('tryPlay').textContent=running?tr('暂停','Pause'):tr('播放','Play');
+}
+bind('quickGuide',()=>setGuide($('firstPhrase').hidden));
+bind('endGuide',()=>{setGuide(false);$('quickGuide').focus()});
+bind('quickDemo',()=>{if(!record&&!drag)changeTrack(example)});
+bind('tryPitch',()=>modeTo('find'));
+bind('tryTap',()=>modeTo('beat'));
+bind('tryPads',()=>modeTo('beat'));
+bind('tryGrid',()=>modeTo('find'));
+bind('lessonPlay',play);
+bind('testSound',async()=>{
+  if(record||drag)return;
+  const button=$('testSound');
+  button.disabled=true;
+  const sent=await Music.testSound();
+  button.disabled=false;
+  $('audioCheck').hidden=false;
+  $('soundSent').hidden=!sent;
+  $('soundFail').hidden=sent;
+});
+bind('endCheck',()=>{$('audioCheck').hidden=true;$('testSound').focus()});
+setGuide(entryParams.get('guide')==='1');
+// A small synth is available before the melodic samples finish downloading.
+const samples=$('sampleBank');
+function bankStatus(){
+  $('bankLoading').hidden=true;
+  $('bankError').hidden=!!window.InkPlayer;
+}
+if(window.InkPlayer||!samples)bankStatus();
+else{
+  window.addEventListener('load',bankStatus,{once:true});
+  samples.addEventListener('load',bankStatus);
+  samples.addEventListener('error',bankStatus);
+}
 DrumRecorder.setup();
 DrumEditor.setup();
 document.fonts.ready.then(draw);
@@ -2598,6 +2665,8 @@ bind('language',()=>{
   $('message').classList.remove('show');
   $('message').textContent='';
   toggleLanguage();
+  if(entryParams.has('lang'))removeEntry('lang');
+  if(!isDemo()&&!padEntry&&!song.modified&&!shelf.some(x=>x.id===song.id))song.title=freshTitle();
   refreshCoreLocale();
   render();
 });

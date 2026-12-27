@@ -1,12 +1,20 @@
 # Melody Ink
 
-[Open the editor](https://kxc1006.github.io/melody-ink/) · [Play the drum pads](https://kxc1006.github.io/melody-ink/?play=drums&lang=en) · [Download v3.6.0](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.6.0.zip) · [Releases](https://github.com/kxc1006/melody-ink/releases) · [Read in Chinese](#chinese)
+[Open the editor](https://kxc1006.github.io/melody-ink/) · [Quick start](https://kxc1006.github.io/melody-ink/?lang=en&guide=1) · [Alternate editor](https://melody-ink-h7r4.sleekoriole33.chatgpt.site/?lang=en) · [Play the drum pads](https://kxc1006.github.io/melody-ink/?play=drums&lang=en) · [Download v3.7.0](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.7.0.zip) · [Releases](https://github.com/kxc1006/melody-ink/releases) · [Read in Chinese](#chinese)
 
 Melody Ink is a browser-based sketchbook for melodies. Hum a phrase to yourself, slide up or down until you hear each note, then tap the rhythm. Add a bass line and drums, rehearse with a metronome and follow the score as it plays.
 
 The main editor opens in English on your first visit. Use the language button in the top bar to switch to Simplified Chinese, then choose **EN** to switch back. Your browser remembers the choice for this site. Switching keeps your current work and undo history intact.
 
 Melody Ink runs locally without an account, a microphone or a build step.
+
+## Start with a blank page
+
+Your first visit opens an empty electric piano part. Tap **Test sound** to hear a single note without adding it to the score. Choose **Quick start** for three steps on the canvas, or **Open demo** to explore a two-part example. The guide also covers drum pads when you select the drum kit.
+
+Return to the same site and browser to resume your last saved project. The alternate site stores its own projects. The [blank link](https://kxc1006.github.io/melody-ink/?start=blank&lang=en) leaves saved projects in **Projects** and starts a new draft.
+
+If an iPhone stays quiet, raise media volume, turn off Silent Mode, check the Bluetooth output and tap **Test sound** again. The editor can use synth sounds while melodic samples load. Wait until loading finishes to export the sampled sound.
 
 ## Write your first phrase
 
@@ -111,6 +119,7 @@ To check sound output, start the local server, open the [audio check](http://127
 
 | Version | Highlights | Source |
 | --- | --- | --- |
+| [v3.7.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.7.0) | Blank first project, three-step guide, mobile sound check, audio recovery and background sample loading | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.7.0.zip) |
 | [v3.6.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.6.0) | Live pad recording, loop overdubs, optional timing alignment and grid corrections | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.6.0.zip) |
 | [v3.5.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.5.0) | Sampled drum kit with 14 rows, simultaneous hits, accents and drum scores | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.5.0.zip) |
 | [v3.4.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.4.0) | English by default, instant language switching and scores in the selected language | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.4.0.zip) |
@@ -132,13 +141,21 @@ Code © 2026 kxc1006, distributed under the [MIT License](LICENSE). Instrument s
 
 ## 简体中文
 
-[打开音迹](https://kxc1006.github.io/melody-ink/) · [试打架子鼓](https://kxc1006.github.io/melody-ink/?play=drums&lang=zh) · [下载 v3.6.0](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.6.0.zip) · [历次发布](https://github.com/kxc1006/melody-ink/releases) · [English](#melody-ink)
+[打开音迹](https://kxc1006.github.io/melody-ink/?lang=zh) · [三步上手](https://kxc1006.github.io/melody-ink/?lang=zh&guide=1) · [备用网页](https://melody-ink-h7r4.sleekoriole33.chatgpt.site/?lang=zh) · [试打架子鼓](https://kxc1006.github.io/melody-ink/?play=drums&lang=zh) · [下载 v3.7.0](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.7.0.zip) · [历次发布](https://github.com/kxc1006/melody-ink/releases) · [English](#melody-ink)
 
 音迹是一款在浏览器里写旋律的工具。先哼一遍心里的旋律，上下滑动找到每个音，再把节奏敲出来。你可以配上贝斯和架子鼓，开着节拍器合练，也可以边听边看谱。
 
 编辑器主页首次打开默认使用英文。点顶部的「中文」即可切换为简体中文，点「EN」切回英文。浏览器会为当前站点记住语言选择。切换时保留作品、选段、播放位置和撤销记录。
 
 音迹支持离线运行，无需注册、麦克风或编译安装。
+
+### 从空白开始
+
+首次打开是一条空白电钢琴声部。点「试音」听一个音，试音不会写入作品。点「三步上手」可以跟着画布上的提示操作，也可以点「打开示例」试听两件乐器合奏。切到架子鼓时，教程会介绍打击垫和鼓点网格。
+
+用同一浏览器回到原网址，会恢复上次保存的作品。主站和备用网页的作品各自保存在本机，互不自动同步。[直接新建空白草稿](https://kxc1006.github.io/melody-ink/?start=blank&lang=zh)不会覆盖「作品」中的旧稿。
+
+如果 iPhone 没声音，调高媒体音量、关闭静音、检查蓝牙输出，再点一次「试音」。旋律音色加载时可以先用合成音色记谱，等加载完再导出采样音色的 WAV。
 
 ### 写第一句旋律
 
@@ -243,6 +260,7 @@ done
 
 | 版本 | 主要功能 | 源码 |
 | --- | --- | --- |
+| [v3.7.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.7.0) | 空白开场、三步教程、手机试音与音频中断恢复、后台加载旋律音色 | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.7.0.zip) |
 | [v3.6.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.6.0) | 打击垫实时录制、循环叠录、可选自动对齐与网格修正 | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.6.0.zip) |
 | [v3.5.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.5.0) | 架子鼓采样、14 行网格、同时敲击多件鼓镲、重音与鼓谱 | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.5.0.zip) |
 | [v3.4.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.4.0) | 默认英文，支持中英文即时切换，乐谱随界面语言导出 | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.4.0.zip) |

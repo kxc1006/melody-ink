@@ -38,7 +38,7 @@ const DrumRecorder = (() => {
   function lock(){
     // Nothing except the pad bank and stop/discard can mutate the score
     // during a take. Keep the beat indicator visible, including on mobile.
-    const selectors='header,.directions,#mixer,#history,#clips,#overview,#navline,.transport,footer,#takeOptions';
+    const selectors='header,.directions,#quickStart,#mixer,#history,#clips,#overview,#navline,.transport,footer,#takeOptions';
     blocked=[...document.querySelectorAll(selectors)].filter(el=>!el.inert);
     for(const el of blocked)el.inert=true;
     // The options wrap to two rows on narrow phones. Keep the pads under

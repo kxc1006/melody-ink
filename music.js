@@ -38,15 +38,89 @@ const Music = (() => {
     ? part.notes.reduce((t, n) => t + n.span, part.offset || 0) : 0;
   const duration = song => song.parts.reduce((t, p) => Math.max(t, beats(p)), 0) * 60 / song.bpm;
 
-  function wake() {
-    if (!ctx || ctx.state === 'closed') {
-      const Audio = window.AudioContext || window.webkitAudioContext;
-      ctx = new Audio({latencyHint: 'interactive'});
+  // Ask for media playback only on a sound action. On iOS the default
+  // ambient session can leave Web Audio running but silent in Silent Mode.
+  function playbackSession() {
+    try {
+      const session = window.navigator?.audioSession;
+      if (session && session.type !== 'playback') session.type = 'playback';
+    } catch {} // Some embedded browsers expose a read-only session.
+  }
+  function blocked() {
+    if (typeof notice === 'function') notice(localize(
+      '声音未启动。请点「试音」重试，或用系统浏览器打开。',
+      'Audio did not start. Try Test sound or open this page in your browser.'));
+  }
+  let pending;
+  function resume(c, retry) {
+    // A touch may first reach the editor on pointerdown, before the browser
+    // grants activation. Keep one deadline but retry resume on the release.
+    if (pending && !retry) return;
+    if (!pending) {
+      let resolve;
+      const ready = new Promise(r => { resolve = r; });
+      function finish() {
+        if (pending?.ready !== ready) return;
+        clearTimeout(timer);
+        c.removeEventListener?.('statechange', check);
+        pending = null;
+        const ok = c === ctx && c.state === 'running';
+        if (!ok) { hush(); blocked(); }
+        resolve(ok);
+      }
+      function check() {
+        if (c.state === 'running' || c.state === 'closed') finish();
+      }
+      // Browsers may leave resume() pending forever instead of rejecting.
+      const timer = setTimeout(finish, 1500);
+      pending = {ready, check};
+      c.addEventListener?.('statechange', check);
     }
-    if (ctx.state !== 'running') ctx.resume().catch(() => {
-      if (typeof notice === 'function') notice(localize('请打开设备声音，再试一次','Turn on sound and try again.'));
-    });
+    const check = pending.check;
+    try { Promise.resolve(c.resume()).then(check, check); }
+    catch { check(); }
+  }
+  function wake(retry = false) {
+    if (!ctx || ctx.state === 'closed') {
+      pending?.check();
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (!Audio) { blocked(); return null; }
+      playbackSession();
+      try { ctx = new Audio({latencyHint: 'interactive'}); }
+      catch {
+        try { ctx = new Audio(); }
+        catch { blocked(); return null; }
+      }
+    }
+    if (ctx.state === 'running') {
+      if (retry) playbackSession();
+      pending?.check();
+    }
+    else {
+      if (retry || ctx.state === 'interrupted') playbackSession();
+      resume(ctx, retry);
+    }
     return ctx;
+  }
+  function release(e) {
+    if (ctx && ctx.state !== 'running' && e.target?.closest?.('#graph,#tap,#kitPads')) wake(true);
+  }
+  if (typeof document !== 'undefined') {
+    for (const event of ['pointerup', 'touchend'])
+      document.addEventListener?.(event, release, {capture:true, passive:true});
+  }
+  let lastTest = 0;
+  // Use the same sample, audio context and destination as the pitch editor.
+  // The browser cannot tell us what the listener actually heard.
+  async function testSound() {
+    const id = ++lastTest;
+    try {
+      const c = wake(true);
+      if (!c || (pending && !(await pending.ready))) return false;
+      if (id !== lastTest || c !== ctx || c.state !== 'running') return false;
+      hear({p:69}, {tone:'keys', volume:.8});
+      return true;
+    } catch { blocked(); return false; }
   }
   const previews = new Set(), previewHats = [];
   function hush(min = 0) {
@@ -58,6 +132,7 @@ const Music = (() => {
   }
   function hear(n, part, hold = false) {
     const c = wake();
+    if (!c) return;
     const drums = part.tone === 'drums';
     if (!drums || live) hush();
     const hits = drums ? drumHits(n) : null;
@@ -210,7 +285,9 @@ const Music = (() => {
   }
 
   function practice(bpm, onBeat = () => {}) {
-    const c = wake(), click = clickTrack(c);
+    const c = wake();
+    if (!c) return null;
+    const click = clickTrack(c);
     const seconds = 60 / (Number.isFinite(bpm) && bpm > 0 ? bpm : 96);
     const start = c.currentTime + .025;
     let previous = -1, running = true, frame;
@@ -229,18 +306,26 @@ const Music = (() => {
     schedule();
     const timer = setInterval(schedule, 30);
     frame = requestAnimationFrame(follow);
-    return () => {
+    function stop() {
       running = false;
       clearInterval(timer);
       cancelAnimationFrame(frame);
       click.cancelAfter();
-    };
+    }
+    pending?.ready.then(ok => { if (!ok && running) stop(); });
+    return stop;
   }
 
   function run(song, {from = 0, rate = 1, countIn = 0, loop = () => false, metronome = () => false, show = () => {}, done = () => {}} = {}) {
     // Silent buses still receive scheduled voices, so an unmute during a held
     // note restores its current envelope and phase without replaying the attack.
     const c = wake(), {tracks, end, unit} = score(song, true);
+    if (!c) {
+      // Keep the transport contract, including the recorder's clock handle.
+      let cancelled = false;
+      Promise.resolve().then(() => { if (!cancelled) done(); });
+      return Object.assign(() => { cancelled = true; }, {clock:() => 0});
+    }
     hush();
     const buses = outputs(c, tracks);
     const click = clickTrack(c);
@@ -416,6 +501,7 @@ const Music = (() => {
     timer = setInterval(schedule, 30);
     frame = requestAnimationFrame(follow);
     if (period && (initial < length || loop())) schedule();
+    pending?.ready.then(ok => { if (!ok && running) { stop(); done(); } });
     return Object.assign(() => stop(), {clock});
   }
 
@@ -540,5 +626,5 @@ const Music = (() => {
     }
     return new Blob(chunks, {type:'audio/wav'});
   }
-  return {wake, hush, hear, run, mix, refreshDrums, practice, midi, wav, duration, freqNote};
+  return {wake, testSound, hush, hear, run, mix, refreshDrums, practice, midi, wav, duration, freqNote};
 })();
