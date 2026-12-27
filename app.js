@@ -139,6 +139,9 @@ function save(){
 }
 function indexNotes(){
   revision++;
+  // A direct lesson can replace the score during parsing. Defer that first
+  // request until the lesson is selected, so a drum link loads only the kit.
+  if(window.InkSamples&&document.readyState!=='loading')window.InkSamples.sync(song.parts);
   track=song.parts[song.active];
   ensembleMin=127;ensembleMax=0;
   allStarts=song.parts.map(p=>{
@@ -1099,6 +1102,7 @@ function instrumentDialog(i=null){
   showCopy();
   choose('picks',k=>{
     tone=k;showCopy();
+    window.InkSamples?.preview(k);
     Music.hear(k==='drums'?{p:36}:isDrum()?baseNote(67):track.notes[selected]||baseNote(67),newPart(k));
   });
   if(!adding){
@@ -2523,7 +2527,7 @@ function library(){
   refreshIcons(box);
 }
 bind('folder',library);
-bind('export',()=>{
+bind('export',async()=>{
   if(!noteCount(song)){notice(tr('先加一个音或鼓点','Add a note or a drum hit first.'));return}
   if(!song.parts.some(p=>!p.muted&&p.volume&&partCount(p))){notice(tr('请先打开有音符的声部','Unmute a part with notes and turn up its volume first.'));return}
   const files=[];
@@ -2544,8 +2548,11 @@ bind('export',()=>{
     }
   }
   link(Music.midi(current),'mid',tr('下载 MIDI 音符','Download MIDI'));
-  const basic=!window.InkPlayer&&current.parts.some(p=>!isDrum(p)&&!p.muted&&p.volume&&p.notes.length);
-  Music.wav(current).then(blob=>{if(!links.isConnected||!md.open)return;link(blob,'wav',tr('下载 WAV 音频','Download WAV'));note.textContent=basic?tr('本次 WAV 使用合成音色，音色库载入后可重新导出。','This WAV uses synth sounds. Export again when the samples finish loading.'):''}).catch(()=>{note.textContent=tr('当前浏览器无法生成 WAV，请尝试导出 MIDI。','This browser could not render WAV audio. Try exporting MIDI.')});
+  const audible=current.parts.filter(p=>!p.muted&&p.volume&&partCount(p));
+  const basic=window.InkSamples ? !(await window.InkSamples.wait(audible)) :
+    !window.InkPlayer&&audible.some(p=>!isDrum(p));
+  if(!links.isConnected||!md.open)return;
+  Music.wav(current).then(blob=>{if(!links.isConnected||!md.open)return;link(blob,'wav',tr('下载 WAV 音频','Download WAV'));note.textContent=basic?tr('本次 WAV 含临时音色，完整音色载入后可重新导出。','This WAV includes preview sounds. Export again once all samples load.'):''}).catch(()=>{note.textContent=tr('当前浏览器无法生成 WAV，请尝试导出 MIDI。','This browser could not render WAV audio. Try exporting MIDI.')});
 });
 bind('help',()=>{
   const sections=[
@@ -2672,7 +2679,9 @@ function bankStatus(){
   $('bankLoading').hidden=true;
   $('bankError').hidden=!!window.InkPlayer;
 }
-if(window.InkPlayer||!samples)bankStatus();
+if(window.InkSamples){
+  document.addEventListener('DOMContentLoaded',()=>window.InkSamples.sync(song.parts),{once:true});
+}else if(window.InkPlayer||!samples)bankStatus();
 else{
   window.addEventListener('load',bankStatus,{once:true});
   samples.addEventListener('load',bankStatus);

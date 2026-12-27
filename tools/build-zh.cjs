@@ -44,7 +44,25 @@ function drumPreviews() {
   window.InkDrums = drums;
 })();`;
 }
-function build() {
+// Keep the original bank as the only source. Split it without touching PCM,
+// envelopes or loop points, and attach the sample license to each file.
+function splitBank() {
+  const raw = read('bank.js');
+  const marker = 'window.InkBank = ';
+  const start = raw.indexOf(marker), end = raw.indexOf('\n};', start) + 2;
+  if (start < 0 || end < start) throw Error('Unexpected sound bank format');
+  const bank = JSON.parse(raw.slice(start + marker.length, end));
+  const files = {};
+  for (const [key, samples] of Object.entries(bank)) {
+    if (!/^[a-z]+$/.test(key)) throw Error('Invalid instrument name');
+    files[key + '.js'] = raw.slice(0,start) + 'window.InkBank.' + key + ' = ' + JSON.stringify(samples) + ';\n';
+  }
+  const loader = read('tools/lazy-samples.js')
+    .replace('/* instruments */[]', JSON.stringify([...Object.keys(bank),'drums']));
+  const player = raw.slice(0,start) + marker + 'Object.create(null)' + raw.slice(end) + '\n' + loader;
+  return {files, player};
+}
+function build({player} = splitBank()) {
   const icon = 'data:image/svg+xml;base64,' + Buffer.from(read('mark.svg')).toString('base64');
   const css = read('paper.css').replaceAll('url(fonts/', 'url(../fonts/')
     .replace(/@font-face\{[^}]+\}/g, rule => rule.includes('font-display:') ? rule : rule.slice(0,-1)+';font-display:swap}');
@@ -59,9 +77,26 @@ function build() {
     .replace(/<link rel="preload"[^>]+>\n/,'')
     .replace('<link rel="stylesheet" href="./paper.css">',()=>'<style>'+css+'</style>')
     .replace(/<script src="([\w-]+\.js)"><\/script>/g,(_,file) => file==='drum-bank.js'
-      ? inline(drumPreviews())+'\n<script async src="../drum-bank.js"></script>'
+      ? inline(drumPreviews())
       : inline(read(file)))
-    .replace('async src="bank.js"','async src="../bank.js"');
+    .replace('<script id="sampleBank" async src="bank.js"></script>', () => inline(player));
 }
-module.exports = {build};
-if (require.main === module) fs.writeFileSync(path.join(root,'zh','index.html'),build());
+// Standalone deployments need only the generated page, fonts and samples.
+// URLs stay relative even when a provider serves the site under a subpath.
+function write(standalone = false) {
+  const bundle = splitBank();
+  const dest = path.join(root, standalone ? 'dist' : 'zh');
+  const html = build(bundle);
+  fs.mkdirSync(path.join(dest, 'audio'), {recursive:true});
+  for (const [file, js] of Object.entries(bundle.files))
+    fs.writeFileSync(path.join(dest, 'audio', file), js);
+  if (standalone) {
+    for (const file of ['drum-bank.js','LICENSE','FluidR3-LICENSE.txt','fonts'])
+      fs.cpSync(path.join(root,file), path.join(dest,file), {recursive:true});
+  }
+  fs.writeFileSync(path.join(dest, 'index.html'), standalone
+    ? html.replaceAll('url(../fonts/', 'url(./fonts/').replace("'../drum-bank.js'", "'./drum-bank.js'")
+    : html);
+}
+module.exports = {build, splitBank};
+if (require.main === module) write(process.argv.includes('--standalone'));

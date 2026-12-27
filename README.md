@@ -98,7 +98,9 @@ Songs and their versions are stored in this browser’s `localStorage` for the c
 
 ## Run locally and test
 
-The [direct Chinese tutorial](https://kxc1006.github.io/melody-ink/zh/) embeds the editor and drum previews in the first response. Full samples and fonts load in the background. Add `?guide=0` to skip the tutorial. It shares browser storage with the main editor on the same site. After editing the source, run `node tools/build-zh.cjs` to refresh the included page.
+The [direct Chinese tutorial](https://kxc1006.github.io/melody-ink/zh/) embeds the editor and drum previews in the first response. It loads the full samples for each instrument on demand, with short drum hits and synth voices available while you wait. Add `?guide=0` to skip the tutorial. It shares browser storage with the main editor on the same site. After editing the source, run `node tools/build-zh.cjs` to refresh the page and its generated audio files.
+
+For a separate static host, run `node tools/build-zh.cjs --standalone` from a clean checkout with Node.js 20 or later. Publish **only the contents of `dist/`**. The Chinese editor, its tutorials, fonts, instrument samples and licenses use relative paths. No requests to GitHub are required at runtime. A new origin has its own local project library. Keep the original URL for earlier work.
 
 Download and extract the **entire** source archive. Open `index.html` with the other files in place, or run this command from the project root and open [the local editor](http://127.0.0.1:8000/).
 
@@ -253,7 +255,9 @@ Code © 2026 kxc1006, distributed under the [MIT License](LICENSE). Instrument s
 
 ### 本地运行与测试
 
-[中文互动教程](https://kxc1006.github.io/melody-ink/zh/)把编辑器和短鼓采样打包在同一个网页里，完整音色和字体在后台加载。点[直接创作](https://kxc1006.github.io/melody-ink/zh/?guide=0)可以跳过教程。这个入口和同站主页共用浏览器里的作品。修改源码后，运行 `node tools/build-zh.cjs` 更新此页面。
+[中文互动教程](https://kxc1006.github.io/melody-ink/zh/)把编辑器和短鼓采样打包在同一个网页里，完整采样按乐器加载，等待时可以使用短鼓音和合成音色。点[直接创作](https://kxc1006.github.io/melody-ink/zh/?guide=0)可以跳过教程。这个入口和同站主页共用浏览器里的作品。修改源码后，运行 `node tools/build-zh.cjs` 更新页面和音色分包。
+
+在独立静态站部署时，用 Node.js 20 或更高版本，在干净的项目根目录运行 `node tools/build-zh.cjs --standalone`，仅发布 `dist/` 内的文件。中文编辑器、互动教程、字体、音色和许可文件均使用相对路径，运行时不依赖 GitHub。不同站点的本地作品不会自动同步，请保留原入口以便查看旧作。
 
 下载并**完整解压**源码包，保留目录结构，用浏览器打开 `index.html`。也可以在项目根目录运行以下命令，再打开[本地编辑器](http://127.0.0.1:8000/)。
 

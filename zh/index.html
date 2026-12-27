@@ -1579,7 +1579,6 @@ OTHER DEALINGS IN THE SOFTWARE.
   window.InkDrums = drums;
 })();
 </script>
-<script async src="../drum-bank.js"></script>
 <script>
 (() => {
   'use strict';
@@ -4201,7 +4200,218 @@ const DrumEditor = (() => {
 })();
 
 </script>
-<script id="sampleBank" async src="../bank.js"></script>
+<script>
+/*
+Melody Ink — instrument sound bank
+Adapted from Fluid (R3) SoundFont by Frank Wen.
+Source: FluidR3_GM.sf2 from Debian fluid-soundfont-gm 3.1-6
+https://deb.debian.org/debian/pool/main/f/fluid-soundfont/fluid-soundfont-gm_3.1-6_all.deb
+Original SF2 SHA-256: 74594e8f4250680adf590507a306655a299935343583256f3b722c48a1bc1cb0
+
+This bank includes selected mono or downmixed instrumental notes. They have
+been resampled, level matched, filtered, trimmed and loop adjusted for
+browser playback. No Debian packaging files are part of this bank.
+
+Fluid (R3) SoundFont
+
+Copyright (c) 2000-2002, 2008 Frank Wen <getfrank@gmail.com>
+
+I hereby release Fluid under the MIT license, as described in COPYING.
+
+
+Thanks to Toby Smithe for helping to get Fluid included in Ubuntu.
+
+This package, of course, is the original Release 3 of Fluid.
+
+
+Fluid was constructed in part from samples found in the public domain that I
+edited/cleaned/remixed/programmed and largely from recordings of my own and
+in conjunction with the people below who helped along the way:
+
+Suren M. Seron
+Scott Hanan
+Steve Aupperle
+Chris Gillman
+Alex Taubr
+Chris Prola
+Andrew Klenk
+Winfried Hubbe
+Dylan
+Tim
+Gort
+Uros Katic
+Ethan Winer (http://www.ethanwiner.com)
+
+Copyright (c) 2008 Toby Smithe
+MIT License
+
+Permission is hereby granted, free of charge, to any person
+obtaining a copy of this software and associated documentation
+files (the "Software"), to deal in the Software without
+restriction, including without limitation the rights to use,
+copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
+*/
+window.InkBank = Object.create(null);
+
+// A synchronous, lazy PCM player. It needs no fetch, codec, worklet, or unlock beyond the caller's AudioContext.
+window.InkPlayer = (() => {
+  'use strict';
+  // Attack, release and post-attack decay constant, in seconds. Held winds and strings use the sample's own sustain.
+  const shapes = {
+    keys: [.003, .18, 1.7], piano: [.002, .23, 2.8], bass: [.003, .105, 1.65],
+    pluck: [.002, .155, 1.3], steel: [.002, .19, 1.45], electric: [.002, .16, 1.65],
+    air: [.012, .145, 0], strings: [.042, .34, 0], violin: [.016, .21, 0], cello: [.022, .25, 0],
+    sax: [.009, .115, 0], trumpet: [.011, .105, 0], marimba: [.001, .22, .95], organ: [.005, .085, 0]
+  };
+  const buffers = new WeakMap();
+  function unpack(ctx, sample) {
+    let buffer = buffers.get(sample);
+    if (buffer) return buffer;
+    const bytes = atob(sample.pcm);
+    buffer = ctx.createBuffer(1, bytes.length / 2, sample.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      const v = bytes.charCodeAt(2 * i) | (bytes.charCodeAt(2 * i + 1) << 8);
+      data[i] = ((v << 16) >> 16) / 32768;
+    }
+    buffers.set(sample, buffer);
+    return buffer;
+  }
+  function play(ctx, destination, midi, when = ctx.currentTime, timbre = 'keys') {
+    const list = window.InkBank[timbre] || window.InkBank.keys;
+    const sample = list.reduce((best, s) =>
+      Math.abs(s.midi - midi) < Math.abs(best.midi - midi) ? s : best);
+    const [attack, release, decay] = shapes[timbre] || shapes.keys;
+    const source = ctx.createBufferSource();
+    source.buffer = unpack(ctx, sample);
+    const ratio = Math.pow(2, (midi - sample.midi) / 12);
+    source.playbackRate.value = ratio;
+    if (sample.loopEnd > sample.loopStart) {
+      source.loop = true;
+      source.loopStart = sample.loopStart / sample.sampleRate;
+      source.loopEnd = sample.loopEnd / sample.sampleRate;
+    }
+    const start = Math.max(ctx.currentTime, when);
+    const envelope = ctx.createGain(), gate = ctx.createGain();
+    envelope.gain.setValueAtTime(0, start);
+    envelope.gain.linearRampToValueAtTime(1, start + attack);
+    if (decay) {
+      const offset = (sample.loopStart || source.buffer.length) / sample.sampleRate;
+      envelope.gain.setTargetAtTime(0, start + Math.min(.45, .45 * offset / ratio), decay);
+    }
+    source.connect(envelope);
+    envelope.connect(gate);
+    gate.connect(destination);
+    let cut = Infinity, ended = false;
+    function stop(at = ctx.currentTime) {
+      if (ended) return;
+      const off = Math.max(ctx.currentTime, at);
+      if (off >= cut) return;
+      cut = off;
+      // An immediate stop can supersede a future note-off, including during look-ahead playback.
+      const cancelled = off <= start, tail = cancelled ? 0 : release;
+      gate.gain.cancelScheduledValues(off);
+      gate.gain.setValueAtTime(cancelled ? 0 : 1, off);
+      if (tail) {
+        gate.gain.exponentialRampToValueAtTime(.0001, off + tail - .002);
+        gate.gain.linearRampToValueAtTime(0, off + tail);
+      }
+      source.stop(off + tail);
+    }
+    source.onended = () => {
+      ended = true;
+      source.disconnect();
+      envelope.disconnect();
+      gate.disconnect();
+    };
+    source.start(start);
+    stop(start + 180);
+    return {stop};
+  }
+  return {play};
+})();
+
+// Inlined by build-zh.cjs. Keep the original player and the timing path
+// synchronous. Until a file arrives, the editor can play a synth or short hit.
+window.InkSamples = (() => {
+  'use strict';
+  const allowed = new Set(["keys","piano","bass","pluck","steel","electric","air","strings","violin","cello","sax","trumpet","marimba","organ","drums"]);
+  const drumFile = '../drum-bank.js';
+  const pending = new Map(), failed = new Set();
+  const shortKit = window.InkDrums;
+  let wanted = new Set();
+  const ready = tone => allowed.has(tone) && (tone === 'drums'
+    ? !!window.InkDrums && window.InkDrums !== shortKit
+    : !!window.InkBank[tone]?.length);
+  function status() {
+    const missing = [...wanted].filter(k => !ready(k));
+    document.getElementById('bankLoading').hidden = !missing.some(k => pending.has(k));
+    document.getElementById('bankError').hidden = !missing.some(k => failed.has(k));
+  }
+  function load(tone) {
+    if (ready(tone)) return Promise.resolve(true);
+    if (!allowed.has(tone) || failed.has(tone)) return Promise.resolve(false);
+    if (pending.has(tone)) return pending.get(tone);
+    const el = document.createElement('script');
+    el.async = true;
+    el.src = tone === 'drums' ? drumFile : 'audio/' + tone + '.js';
+    let done;
+    const work = new Promise(resolve => {done = resolve});
+    pending.set(tone, work);
+    el.onload = el.onerror = () => {
+      const ok = ready(tone);
+      if (!ok) failed.add(tone);
+      pending.delete(tone);
+      el.remove();
+      status();
+      done(ok);
+    };
+    document.head.append(el);
+    return work;
+  }
+  function sync(parts) {
+    wanted = new Set(parts.map(p => p.tone).filter(k => allowed.has(k)));
+    for (const k of wanted) if (!ready(k)) load(k);
+    status();
+  }
+  function preview(tone) {
+    if (!ready(tone)) { failed.delete(tone); load(tone); }
+  }
+  // A stalled or offline network must never prevent an export.
+  async function wait(parts) {
+    const requests = [...new Set(parts.map(p => p.tone))].map(load);
+    let timer;
+    try {
+      return await Promise.race([
+        Promise.all(requests).then(results => results.every(Boolean)),
+        new Promise(resolve => {timer = setTimeout(() => resolve(false), 3500)})
+      ]);
+    } finally { clearTimeout(timer); }
+  }
+  window.addEventListener('online', () => {
+    failed.clear();
+    for (const k of wanted) if (!ready(k)) load(k);
+    status();
+  });
+  return {sync, preview, ready, wait};
+})();
+
+</script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), bind=(id,fn)=>$(id).addEventListener('click',fn);
@@ -4344,6 +4554,9 @@ function save(){
 }
 function indexNotes(){
   revision++;
+  // A direct lesson can replace the score during parsing. Defer that first
+  // request until the lesson is selected, so a drum link loads only the kit.
+  if(window.InkSamples&&document.readyState!=='loading')window.InkSamples.sync(song.parts);
   track=song.parts[song.active];
   ensembleMin=127;ensembleMax=0;
   allStarts=song.parts.map(p=>{
@@ -5304,6 +5517,7 @@ function instrumentDialog(i=null){
   showCopy();
   choose('picks',k=>{
     tone=k;showCopy();
+    window.InkSamples?.preview(k);
     Music.hear(k==='drums'?{p:36}:isDrum()?baseNote(67):track.notes[selected]||baseNote(67),newPart(k));
   });
   if(!adding){
@@ -6728,7 +6942,7 @@ function library(){
   refreshIcons(box);
 }
 bind('folder',library);
-bind('export',()=>{
+bind('export',async()=>{
   if(!noteCount(song)){notice(tr('先加一个音或鼓点','Add a note or a drum hit first.'));return}
   if(!song.parts.some(p=>!p.muted&&p.volume&&partCount(p))){notice(tr('请先打开有音符的声部','Unmute a part with notes and turn up its volume first.'));return}
   const files=[];
@@ -6749,8 +6963,11 @@ bind('export',()=>{
     }
   }
   link(Music.midi(current),'mid',tr('下载 MIDI 音符','Download MIDI'));
-  const basic=!window.InkPlayer&&current.parts.some(p=>!isDrum(p)&&!p.muted&&p.volume&&p.notes.length);
-  Music.wav(current).then(blob=>{if(!links.isConnected||!md.open)return;link(blob,'wav',tr('下载 WAV 音频','Download WAV'));note.textContent=basic?tr('本次 WAV 使用合成音色，音色库载入后可重新导出。','This WAV uses synth sounds. Export again when the samples finish loading.'):''}).catch(()=>{note.textContent=tr('当前浏览器无法生成 WAV，请尝试导出 MIDI。','This browser could not render WAV audio. Try exporting MIDI.')});
+  const audible=current.parts.filter(p=>!p.muted&&p.volume&&partCount(p));
+  const basic=window.InkSamples ? !(await window.InkSamples.wait(audible)) :
+    !window.InkPlayer&&audible.some(p=>!isDrum(p));
+  if(!links.isConnected||!md.open)return;
+  Music.wav(current).then(blob=>{if(!links.isConnected||!md.open)return;link(blob,'wav',tr('下载 WAV 音频','Download WAV'));note.textContent=basic?tr('本次 WAV 含临时音色，完整音色载入后可重新导出。','This WAV includes preview sounds. Export again once all samples load.'):''}).catch(()=>{note.textContent=tr('当前浏览器无法生成 WAV，请尝试导出 MIDI。','This browser could not render WAV audio. Try exporting MIDI.')});
 });
 bind('help',()=>{
   const sections=[
@@ -6877,7 +7094,9 @@ function bankStatus(){
   $('bankLoading').hidden=true;
   $('bankError').hidden=!!window.InkPlayer;
 }
-if(window.InkPlayer||!samples)bankStatus();
+if(window.InkSamples){
+  document.addEventListener('DOMContentLoaded',()=>window.InkSamples.sync(song.parts),{once:true});
+}else if(window.InkPlayer||!samples)bankStatus();
 else{
   window.addEventListener('load',bankStatus,{once:true});
   samples.addEventListener('load',bankStatus);
