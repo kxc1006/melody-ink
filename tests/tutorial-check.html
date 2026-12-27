@@ -32,7 +32,7 @@ async function practice(width,height,lang){
     fits();
   }
   const key=(id,k)=>{for(const type of ['keydown','keyup'])el(id).dispatchEvent(new KeyboardEvent(type,{key:k,bubbles:true,cancelable:true}))};
-  el('quickGuide').click();await verify('graph');
+  el('quickGuide').click();doc.querySelector('[data-lesson=melody]').click();await verify('graph');
   el('quickDemo').click();await verify('graph');
   for(let i=0;i<3;i++){key('graph','ArrowUp');key('graph','Enter');await verify(i<2?'graph':'beat')}
   el('beat').click();await verify('tap');
@@ -45,7 +45,7 @@ async function practice(width,height,lang){
   check(!el('blank').hidden,'stale practice notes');
   el('endGuide').click();await tick();
   check(el('lesson').hidden&&!el('blank').hidden&&el('name').textContent===name,'draft not restored');
-  el('quickGuide').click();await verify('graph');
+  el('quickGuide').click();doc.querySelector('[data-lesson=melody]').click();await verify('graph');
   key('graph','Enter');await tick();key('graph','Escape');await tick();
   check(el('lesson').hidden&&!el('blank').hidden&&el('undo').disabled,'incomplete exit');
   check(before===storage(),'practice wrote to local storage');

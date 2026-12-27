@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Melody Ink · Guided practice checks</title>
+<style>
+body{font:15px/1.5 system-ui;margin:1rem;color:#27231f;background:#faf7ee}
+button{font:inherit;padding:.5rem 1rem}pre{white-space:pre-wrap}iframe{border:1px solid #aaa}
+</style>
+<button id="mobile">Mobile · 中文</button>
+<button id="desktop">Desktop · English</button>
+<p>Serve on localhost. Keep this page in the foreground. Tests play notes and count in a drum take.</p>
+<pre id="report" role="status"></pre>
+<iframe title="Practice" allow="autoplay"></iframe>
+<script>
+'use strict';
+const frame=document.querySelector('iframe'),report=document.querySelector('#report');
+const paths={
+  ideas:['idea','orig2','try2','apply2','play'],
+  arrange:['idea','arrange','listenSource','listenDraft','adoptDraft','play'],
+  bpm:['tempo','useTempo','testTempo','done','align','beforeTime','afterTime','applyTiming','play'],
+  manual:['align','#timingMode [data-val="hand"]','preNudge','beforeTime','afterTime','applyTiming','play'],
+  random:['idea','roll','take','last4','testTake','join','play'],
+  drums:['beat','takeStart','#kitPads [data-key="36"]','#kitPads [data-key="38"]','takeStart',
+    '#kitGrid [data-key="38"]','play','read','.bar']
+};
+const check=(ok,reason)=>{if(!ok)throw Error(reason)};
+const tick=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+async function until(test,message,limit=3500){
+  const end=performance.now()+limit;
+  while(!test()){
+    if(performance.now()>=end)throw Error(message());
+    await tick();
+  }
+}
+const storage=()=>JSON.stringify([
+  Object.entries(localStorage).filter(([key])=>key.startsWith('melodyink.')).sort(),
+  sessionStorage.getItem('ink.clip')
+]);
+async function suite(lang,width,height){
+  frame.width=width;frame.height=height;
+  const originalStorage=storage();
+  await new Promise(resolve=>{frame.onload=resolve;frame.src='../?lang='+lang+'&start=blank'});
+  const doc=frame.contentDocument,get=id=>doc.getElementById(id);
+  await doc.fonts.ready;
+  const draft=()=>JSON.stringify([
+    get('name').textContent,get('count').textContent,get('bpm').textContent,
+    get('blank').hidden,get('seek').value,get('undo').disabled,get('redo').disabled
+  ]);
+  const before=draft(),target=()=>doc.querySelector('.lessonTarget');
+  const assertSafe=()=>check(storage()===originalStorage,'practice changed saved data');
+  const restored=async()=>{
+    await tick();
+    check(get('lesson').hidden&&!get('modal').open&&!get('guideMenu').open,'dialog or lesson left open');
+    check(!get('work').classList.contains('taking')&&!get('quickGuide').closest('[inert]'),'recorder still locked');
+    check(draft()===before,'draft, tempo, position or undo state changed');
+    assertSafe();
+  };
+  function visible(button,label){
+    const b=button.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2;
+    check(b.width>0&&b.height>0&&x>0&&x<width&&y>0&&y<height,label+' outside viewport');
+    check(button.contains(doc.elementFromPoint(x,y)),label+' covered or clipped');
+  }
+  async function choose(id,from='quickGuide'){
+    get(from).click();
+    await until(()=>get('guideMenu')?.open,()=>from+' did not open lesson menu');
+    const choice=get('guideMenu').querySelector('[data-lesson="'+id+'"]');
+    check(choice&&!choice.disabled,'missing lesson '+id);
+    choice.scrollIntoView({block:'nearest'});
+    visible(choice,id+' menu option');
+    choice.click();
+  }
+  async function focused(key){
+    const selector=/^[.#]/.test(key)?key:'#'+key;
+    await until(()=>target()?.matches(selector)&&!target().disabled,()=>
+      'expected '+selector+', saw '+(target()?.id||target()?.outerHTML.slice(0,100))+' / '+get('lessonTitle').textContent);
+    const current=target();
+    visible(current,selector);
+    const tip=get('coach').getBoundingClientRect(),spot=get('spot').getBoundingClientRect();
+    const b=current.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2;
+    check(x>=spot.left&&x<=spot.right&&y>=spot.top&&y<=spot.bottom,selector+' outside spotlight');
+    check(tip.left>=-1&&tip.right<=width+1&&tip.top>=-1&&tip.bottom<=height+1,selector+' instructions clipped');
+    check(doc.documentElement.scrollWidth<=width+1,selector+' horizontal overflow');
+    return current;
+  }
+  const count=()=>parseInt(get('count').textContent,10);
+  async function action(key){
+    if(key==='take')await until(()=>Number(get('wanderStatus')?.textContent.match(/\d+/)?.[0])>=4,
+      ()=>'fewer than four random notes played',9000);
+    if(key.includes('#kitPads'))await until(()=>get('work').classList.contains('taking')&&
+      !get('work').classList.contains('counting'),()=>'recording never left count-in',8000);
+    if(key.includes('#kitPads')&&key.includes('38'))await until(()=>get('beatNo').textContent==='2',
+      ()=>'recorder did not reach beat two');
+    const current=await focused(key),n=count(),duration=Number(get('seek').max);
+    if(key.includes('#kitGrid')){
+      for(const k of [36,38])check(doc.querySelector('#kitGrid [data-key="'+k+'"][aria-pressed="true"]'),'pad missing '+k);
+      check(current.getAttribute('aria-pressed')==='false','snare grid target occupied');
+    }
+    const starting=key==='takeStart'&&!get('work').classList.contains('taking');
+    current.click();
+    if(starting)check(get('work').classList.contains('counting'),'count-in missing');
+    if(key==='apply2'||key==='join')check(count()===n+4,'expected four notes appended');
+    if(key==='done'){
+      check(get('bpm').textContent==='120','tempo estimate not applied');
+      check(Math.abs(Number(get('seek').max)-duration)<.001,'matching tempo changed duration');
+    }
+    if(key==='preNudge')check(get('handOffset').textContent.includes('10 ms'),'manual timing did not change');
+    if(key.includes('#kitGrid'))check(current.getAttribute('aria-pressed')==='true','grid edit missing');
+  }
+  for(const [name,path] of Object.entries(paths)){
+    report.textContent+='RUN  '+name+'\n';
+    await choose(name);
+    for(const key of path)await action(key);
+    await until(()=>!get('lessonFinish').hidden,()=>name+' did not finish');
+    visible(get('finishGuide'),'Finish');visible(get('replayGuide'),'Replay');
+    assertSafe();
+    get('replayGuide').click();await focused(path[0]);
+    check(get('lessonFinish').hidden,'replay left finish panel visible');
+    if(name==='ideas'){
+      await action('idea');await focused('orig2');
+      visible(get('allLessons'),'All lessons');
+      await choose('bpm','allLessons');await focused('tempo');
+      check(!get('modal').open,'stale ideas dialog');
+      await action('tempo');await focused('useTempo');
+    }else if(name==='drums'){
+      await action('beat');await action('takeStart');
+      await until(()=>get('work').classList.contains('taking'),()=>'no second count-in');
+    }
+    get('endGuide').click();await restored();
+    report.textContent+='PASS '+name+'\n';
+  }
+  await choose('ideas');
+  for(const key of paths.ideas)await action(key);
+  await until(()=>!get('lessonFinish').hidden,()=>'finish action unavailable');
+  get('finishGuide').click();await restored();
+  report.textContent+='PASS completion and restore\n';
+}
+async function run(lang,width,height){
+  const buttons=document.querySelectorAll('button');
+  for(const b of buttons)b.disabled=true;
+  report.textContent=lang+' '+width+' × '+height+'\n';
+  try{await suite(lang,width,height);report.textContent+='PASS all checks\n'}
+  catch(error){
+    report.textContent+='FAIL '+error.message+'\n';
+    const doc=frame.contentDocument;
+    if(doc.querySelector('#lesson:not([hidden])')){
+      const button=doc.querySelector('#lessonFinish:not([hidden]) #finishGuide, #endGuide:not([hidden])');
+      button?.click();
+    }
+  }finally{for(const b of buttons)b.disabled=false}
+}
+document.querySelector('#mobile').onclick=()=>run('zh',390,844);
+document.querySelector('#desktop').onclick=()=>run('en',1366,850);
+</script>
+</html>

@@ -18,7 +18,7 @@
   <div class="identity"><img src="./mark.svg" width="30" height="30" alt=""><b data-zh="音迹">Melody Ink</b></div>
   <button id="rename" title="Rename song" data-zh-title="修改曲名"><span id="name"></span><i data-icon="pencil"></i></button>
   <nav aria-label="Song controls" data-zh-aria-label="乐曲管理">
-    <button id="quickGuide" aria-controls="lesson" aria-expanded="false" data-zh="教程"><i data-icon="book"></i>Tutorial</button>
+    <button id="quickGuide" aria-haspopup="dialog" aria-controls="guideMenu lesson" aria-expanded="false" data-zh="教程"><i data-icon="book"></i>Tutorial</button>
     <button id="language" type="button" lang="zh-CN" aria-label="Switch to Simplified Chinese" title="Switch to Simplified Chinese">中文</button>
     <button id="moreFiles" aria-label="More options" data-zh-aria-label="更多选项" aria-expanded="false" aria-controls="files"><i data-icon="more"></i></button>
     <div id="files">
@@ -204,11 +204,19 @@
   <div><button id="resetBeats" hidden data-zh="恢复等拍">Reset rhythm</button><button id="clear">Clear</button><button id="help" aria-label="Help" data-zh-aria-label="使用说明"><i data-icon="question"></i><span data-zh="使用说明">Help</span></button></div>
 </footer>
 </div>
+<dialog id="guideMenu" aria-labelledby="courseTitle" aria-describedby="courseHint">
+  <div class="dialogHead"><h2 id="courseTitle" data-zh="选择教程">Tutorials</h2>
+    <button id="dismissMenu" aria-label="Close" data-zh-aria-label="关闭"><i data-icon="close"></i></button>
+  </div>
+  <p id="courseHint" data-zh="跟着亮起的地方操作。退出后回到原作品。">Follow each highlight. Exit to return to your own project.</p>
+  <div id="courses"></div>
+</dialog>
 <aside id="lesson" aria-label="Interactive tutorial" data-zh-aria-label="互动教程" hidden>
   <div id="spot" aria-hidden="true"></div>
   <div id="coach">
     <div class="lessonTop">
       <span id="lessonStep"></span>
+      <button id="allLessons" aria-haspopup="dialog" aria-controls="guideMenu" data-zh="全部教程">All lessons</button>
       <button id="endGuide" data-zh="退出教程">Exit tutorial</button>
     </div>
     <div aria-live="polite" aria-atomic="true"><h2 id="lessonTitle"></h2><p id="lessonText"></p></div>

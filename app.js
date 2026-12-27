@@ -93,7 +93,7 @@ try{
 // An invitation starts on a blank drum part, leaving saved songs intact.
 // Once edited, reopening this tab should restore the new project.
 const entryParams=new URLSearchParams(location.search);
-let padEntry=entryParams.get('play')==='drums';
+let padEntry=entryParams.get('play')==='drums'&&entryParams.get('guide')!=='1';
 let blankEntry=entryParams.get('start')==='blank';
 if(blankEntry)song=freshMelody();
 if(padEntry)song={id:idOf(),title:tr('鼓点练习','Drum sketch'),bpm:96,parts:[newPart('drums')],active:0};
@@ -950,7 +950,10 @@ function modal(title,content,after){
   quietPractice();stop(false);cancelTap();render();
   if(md.open)md.close();
   $('dialogTitle').textContent=title;box.innerHTML=content;refreshIcons(box);
-  onClose=after||null;md.showModal();
+  onClose=after||null;
+  // A native modal would make the tutorial's exit and lesson switch inert.
+  // Guided practice already limits input to the highlighted control.
+  if(inTutorial){md.show();md.scrollTop=0}else md.showModal();
 }
 function close(){
   Music.hush();md.close();onClose?.();onClose=null;render();
@@ -2564,8 +2567,8 @@ bind('help',()=>{
        '<b>Read the score</b><br>Open Score for the current part. Guitar and bass tabs use standard tuning. The top line is the thinnest string, and 0 means an open string. Fingerings span 22 frets on guitar and 20 on bass. Shift the displayed octave for notes outside that range. Piano uses treble and bass staves. Timing rounds to the nearest sixteenth note. A tie means to hold the same note. Tap the score to seek. Pages turn automatically. Download the full score as a web page to print or save as PDF.'),
     tr('<b>和弦与级数</b><br>根据未静音声部的音高、重拍和时长，每小节给一个参考和弦。可选大调或小调查看级数。调性和八度只影响读谱，和弦不会生成伴奏。',
        '<b>Chords and scale degrees</b><br>Each bar has a suggested chord based on the pitches, accents and note lengths of audible parts. Choose a major or minor key to see scale degrees. Key and octave settings affect only the score. Chord labels do not add accompaniment.'),
-    tr('<b>互动教程</b><br>点顶部的「教程」，跟着亮起的区域试写、敲节奏和看谱。选中架子鼓时会进入录鼓教学。练习结束可以点「再看一遍」，退出后回到原作品。点「选段」打开复制和粘贴工具。',
-       '<b>Interactive tutorial</b><br>Open Tutorial at the top and follow the highlighted controls. Choose a drum part for the recording lesson. Replay repeats the exercise. Exit tutorial returns you to your project. Use Phrase for selection, copy and paste.'),
+    tr('<b>互动教程</b><br>点顶部「教程」直接选课，跟着亮起的地方学写旋律、录底鼓和军鼓、找灵感或对齐节拍。随时点「全部教程」换课，完成后可点「再看一遍」。退出后回到原作品。点「选段」打开复制和粘贴工具。',
+       '<b>Interactive tutorial</b><br>Open Tutorial to try a melody, the drum pads, Ideas or timing. Follow each highlight. Switch with All lessons, repeat with Replay, or exit to return to your project. Use Phrase for selection, copy and paste.'),
     tr('<b>显示内容与语言</b><br>「显示」可开关乐器、总览、操作提示和谱面标记。手机上先点右上角的「···」。点顶部的 EN 切换为英文。显示与语言偏好保存在当前浏览器。',
        '<b>Display and language</b><br>Open Display to choose instruments, the overview, tips and score markings. On small screens, tap ··· at the top first. Use the language button in the top bar to switch between English and Simplified Chinese. This browser remembers your preferences.'),
     tr('<b>加一件乐器</b><br>点乐器栏的「＋」加入新乐器。可以复制旋律改出和声，也可以先拖动进度，从那里加入。点名称切换声部，用滑杆调音量，点喇叭静音。「···」可换音色或移除声部。',

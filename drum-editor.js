@@ -232,7 +232,7 @@ const DrumEditor = (() => {
       if(el.dataset.hear)return audition(+el.dataset.hear,accent||e.shiftKey);
       const i=16*page()+Number(el.dataset.col);
       if(!el.dataset.key)return go(i);
-      toggle(i,+el.dataset.key,accent||e.shiftKey);
+      toggle(i,+el.dataset.key,!inTutorial&&(accent||e.shiftKey));
     });
     $('kitPads').addEventListener('pointerdown',e=>{
       if(!e.button)hitPad(e.target.closest('button'),e.shiftKey);
