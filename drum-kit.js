@@ -38,7 +38,7 @@ const DrumKit = (() => {
   // Last stroke wins for the three positions of one hi-hat and the two
   // velocities of the same snare. Other sounds can coincide on this step.
   const exclusive = new Map([[42,1], [44,1], [46,1], [38,2], [100,2]]);
-  function step(hits = [], accents = [], span = .25) {
+  function step(hits = [], accents = [], span = .25, shifts) {
     const keys = [];
     for (const key of hits) {
       if (!byKey.has(key)) continue;
@@ -50,7 +50,16 @@ const DrumKit = (() => {
       if (!keys.includes(key)) keys.push(key);
     }
     if (!Number.isFinite(span) || span <= 0) span = .25;
-    return {p:keys[0] || 0, hits:keys, accents:keys.filter(k => accents.includes(k)), span, len:span};
+    const note = {p:keys[0] || 0, hits:keys, accents:keys.filter(k => accents.includes(k)), span, len:span};
+    // Offsets are fractions of this step's span, per hit. Leave on-grid
+    // steps in the original format and drop offsets for removed sounds.
+    if (shifts) for (const key of keys) {
+      const shift = shifts[key];
+      if (Number.isFinite(shift) && shift !== 0) {
+        (note.shifts ??= {})[key] = Math.max(-.5, Math.min(.999, shift));
+      }
+    }
+    return note;
   }
   const bar = () => Array.from({length:16}, () => step());
   const keysOf = n => n?.hits ?? (byKey.has(n?.p) ? [n.p] : []);
@@ -60,12 +69,44 @@ const DrumKit = (() => {
     const hits = keysOf(note);
     const accents = note?.accents || [];
     if (!accent && hits.includes(key)) {
-      return step(hits.filter(k => k !== key), accents, note.span);
+      return step(hits.filter(k => k !== key), accents, note.span, note.shifts);
     }
     const next = accent
       ? (accents.includes(key) ? accents.filter(k => k !== key) : [...accents, key])
       : accents;
-    return step([...hits, key], next, note?.span);
+    return step([...hits, key], next, note?.span, note?.shifts);
+  }
+
+  // One pad strike replaces only its own articulation in the destination
+  // step. The working take owns its array. Original step objects stay intact.
+  function record(notes, key, stepFloat, {quantize=true, accent=false, loop=false} = {}) {
+    if (!Array.isArray(notes) || !notes.length || !byKey.has(key) || !Number.isFinite(stepFloat)) return null;
+    const end = notes.length;
+    const at = loop ? Math.max(0, stepFloat) % end : Math.max(0, Math.min(stepFloat, end));
+    const nearest = Math.round(at);
+    // A late free hit belongs at the tail, not before the next downbeat.
+    // Only quantized loop takes can move such a hit to the first step.
+    const index = quantize && loop ? nearest % end : Math.min(nearest, end - 1);
+    const old = notes[index];
+    if (!old) return null;
+    const accents = (old.accents || []).filter(k => k !== key);
+    if (accent) accents.push(key);
+    const shifts = {...old.shifts, [key]:quantize ? 0 : at - index};
+    const note = step([...keysOf(old), key], accents, old.span, shifts);
+    notes[index] = note;
+    return {index, note};
+  }
+
+  // A detached result lets the editor undo post-recording alignment. A
+  // former last step may now have a following bar, so round each hit again.
+  function snap(notes, {loop=false} = {}) {
+    const aligned = notes.map(n => step([], [], n.span));
+    notes.forEach((n, i) => {
+      for (const key of keysOf(n)) {
+        record(aligned, key, i + (n.shifts?.[key] || 0), {loop, accent:n.accents?.includes(key)});
+      }
+    });
+    return aligned;
   }
 
   // No style sheet or external assets are needed in the exported score.
@@ -134,5 +175,5 @@ const DrumKit = (() => {
     out('</svg>');
     return parts.join('');
   }
-  return {get lanes() { return lanes; }, name, step, bar, hitCount, toggle, score};
+  return {get lanes() { return lanes; }, name, step, bar, hitCount, toggle, record, snap, score};
 })();

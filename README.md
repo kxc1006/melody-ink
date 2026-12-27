@@ -1,10 +1,10 @@
 # Melody Ink
 
-[Open the editor](https://kxc1006.github.io/melody-ink/) · [Download v3.5.0](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.5.0.zip) · [Releases](https://github.com/kxc1006/melody-ink/releases) · [Read in Chinese](#chinese)
+[Open the editor](https://kxc1006.github.io/melody-ink/) · [Play the drum pads](https://kxc1006.github.io/melody-ink/?play=drums&lang=en) · [Download v3.6.0](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.6.0.zip) · [Releases](https://github.com/kxc1006/melody-ink/releases) · [Read in Chinese](#chinese)
 
 Melody Ink is a browser-based sketchbook for melodies. Hum a phrase to yourself, slide up or down until you hear each note, then tap the rhythm. Add a bass line and drums, rehearse with a metronome and follow the score as it plays.
 
-The editor opens in English on your first visit. Use the language button in the top bar to switch to Simplified Chinese, then choose **EN** to switch back. Your browser remembers the choice for this site. Switching keeps your current work and undo history intact.
+The main editor opens in English on your first visit. Use the language button in the top bar to switch to Simplified Chinese, then choose **EN** to switch back. Your browser remembers the choice for this site. Switching keeps your current work and undo history intact.
 
 Melody Ink runs locally without an account, a microphone or a build step.
 
@@ -23,8 +23,18 @@ In **Parts**, click **+** and choose **Drum kit**. The **Drum grid** opens with 
 - **Build a beat.** Tap a row name to hear it. Each bar has 16 steps, four per beat. Tap a cell to add a hit and tap again to remove it. Place a kick and a closed hi-hat in the same column to hear them together.
 - **Add accents.** Hold Shift while clicking a cell or turn on **Accent**. The accent applies to that hit alone. Try the ghost snare for a softer stroke. Use only one hi-hat sound per step, either open, closed or pedal.
 - **Extend the pattern.** Tap a step heading to seek. Choose **+ Bar** to start an empty bar or **Duplicate** to repeat the current one and edit the copy. Use the phrase controls to copy selected steps between drum parts.
-- **Play live.** Open **Pads** and tap the pads or press the letters shown on them. This lets you play along without recording.
 - **Change tempo.** Use **Change speed** to speed up or slow down the drums with the band. **Keep timing** preserves the original hits and changes the click. When the two differ, **Match drums** sets the metronome to the drum grid tempo.
+
+### Record with the pads
+
+The drum pad link above opens a blank kit at 96 BPM. Tap a pad or press its letter to try it. Recording starts only when you choose **Record**.
+
+1. **Choose the passage.** In an existing song, select the starting bar in **Drum grid**. Open **Pads** and choose **1, 2, 4 or 8 bars**. The drum part extends if needed.
+2. **Set the timing.** **Auto-align** is on by default and snaps new hits to the nearest sixteenth note. Turn it off to keep the timing of each strike.
+3. **Build the loop.** Press **Record** and wait for four clicks. Play the kick (**H**) on the first pass, then add snare (**G**) and closed hi-hat (**T**) on the next passes. Hold Shift for an accent. **Loop record** is on by default. Turn it off to stop after one pass. Each pad keeps its latest hit per step.
+4. **Edit the take.** Press **Stop** or Space to keep the take and return to **Drum grid**. Tap a wrong hit to remove it, then tap the right cell to add it. **Discard** or Escape cancels the take while recording. One **Undo** restores the drum part after recording.
+
+With **Auto-align** off, dots on the left mark early hits and dots on the right mark late hits. Hover over a cell to see the difference in milliseconds. **Align drums** snaps the entire drum part to sixteenth notes. Use **Undo** to recover the original timing. MIDI and WAV exports follow the timing you keep.
 
 ## Tempo and timing
 
@@ -93,6 +103,7 @@ To check sound output, start the local server, open the [audio check](http://127
 | Tempo, alignment and history | `tempo.js`, `quantize.js`, `versions.js` |
 | Multi-part variations | `variation.js` |
 | Drum grid, score and samples | `drum-kit.js`, `drum-editor.js`, `drum-bank.js` |
+| Pad recording and loop timing | `drum-recorder.js`, `drum-take.js` |
 | Playback, samples and export | `music.js`, `voice.js`, `bank.js` |
 | Score layout, chord estimates and fingering | `sheet.js`, `notation.js`, `fingering.js` |
 
@@ -100,6 +111,7 @@ To check sound output, start the local server, open the [audio check](http://127
 
 | Version | Highlights | Source |
 | --- | --- | --- |
+| [v3.6.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.6.0) | Live pad recording, loop overdubs, optional timing alignment and grid corrections | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.6.0.zip) |
 | [v3.5.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.5.0) | Sampled drum kit with 14 rows, simultaneous hits, accents and drum scores | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.5.0.zip) |
 | [v3.4.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.4.0) | English by default, instant language switching and scores in the selected language | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.4.0.zip) |
 | [v3.3.1](https://github.com/kxc1006/melody-ink/releases/tag/v3.3.1) | Long-phrase navigation and playback tracking in the alignment preview | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.3.1.zip) |
@@ -120,11 +132,11 @@ Code © 2026 kxc1006, distributed under the [MIT License](LICENSE). Instrument s
 
 ## 简体中文
 
-[打开音迹](https://kxc1006.github.io/melody-ink/) · [下载 v3.5.0](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.5.0.zip) · [历次发布](https://github.com/kxc1006/melody-ink/releases) · [English](#melody-ink)
+[打开音迹](https://kxc1006.github.io/melody-ink/) · [试打架子鼓](https://kxc1006.github.io/melody-ink/?play=drums&lang=zh) · [下载 v3.6.0](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.6.0.zip) · [历次发布](https://github.com/kxc1006/melody-ink/releases) · [English](#melody-ink)
 
 音迹是一款在浏览器里写旋律的工具。先哼一遍心里的旋律，上下滑动找到每个音，再把节奏敲出来。你可以配上贝斯和架子鼓，开着节拍器合练，也可以边听边看谱。
 
-首次打开默认使用英文。点顶部的「中文」即可切换为简体中文，点「EN」切回英文。浏览器会为当前站点记住语言选择。切换时保留作品、选段、播放位置和撤销记录。
+编辑器主页首次打开默认使用英文。点顶部的「中文」即可切换为简体中文，点「EN」切回英文。浏览器会为当前站点记住语言选择。切换时保留作品、选段、播放位置和撤销记录。
 
 音迹支持离线运行，无需注册、麦克风或编译安装。
 
@@ -143,8 +155,18 @@ Code © 2026 kxc1006, distributed under the [MIT License](LICENSE). Instrument s
 - **排鼓点**。点行名试听。一小节分 16 格，每拍 4 格。点一下格子加鼓点，再点一下取消。在同一列点亮底鼓和闭镲，两者就会同时响。
 - **加重音**。按住 Shift 点格子，或开启「重音」，只加重这一下。想要更轻的军鼓声，可以试试「幽灵音」。同一列只能选开镲、闭镲和脚踩镲中的一种。
 - **接着写**。点网格上方的步号可以定位。新增小节可从空白开始，也可以复制当前小节，再改几个鼓点。乐句栏可以在鼓轨间复制选中的格子。
-- **自由试打**。打开「打击垫」，点鼓垫或按对应字母键即可跟着伴奏试打，不写入作品。
 - **调整速度**。选「整曲变速」让鼓和其他乐器一起变速。选「保持原速」只改节拍器，原鼓点时间不变。两者不同时，点「匹配鼓组」可以把节拍器调回鼓组速度。
+
+#### 跟着节拍器录鼓
+
+点上方的「试打架子鼓」会打开一条 96 BPM 的空白鼓轨。点鼓垫或按对应字母键即可试打，点「录制」后才会记下鼓点。
+
+1. **选好段落**。在已有作品里，先到「鼓点网格」选起始小节，再打开「打击垫」，选择录制 1、2、4 或 8 小节。鼓轨长度不够时会自动延长。
+2. **决定是否对齐**。「自动对齐」默认开启，新敲的鼓点会落在最近的十六分音符上。关闭后会保留每一下的实际敲击时间。
+3. **分圈叠录**。点「录制」，听完四拍预备再敲。第一圈先打底鼓（H），接下来几圈加军鼓（G）和闭镲（T）。按住 Shift 可加重音。「循环叠录」默认开启，关掉就只录一遍。同一格里反复敲同一个鼓垫，只保留最后一下。
+4. **修改鼓点**。点「停止录制」或按空格键，保留这次录制并回到「鼓点网格」。点一下敲错的鼓点把它删掉，再点正确的格子。录制中点「放弃录制」或按 Esc 可以取消，录完也可以一次「撤销」恢复原鼓轨。
+
+关闭「自动对齐」时，格子左侧的小点表示敲早了，右侧的小点表示敲晚了。鼠标悬停可查看相差多少毫秒。点「全轨对齐」能把整条鼓轨对齐到十六分音符，点「撤销」可恢复原来的节奏。导出 MIDI 和 WAV 时会沿用最终保留的敲击时间。
 
 ### 速度与节拍
 
@@ -213,6 +235,7 @@ done
 | 速度、节拍对齐与版本 | `tempo.js`、`quantize.js`、`versions.js` |
 | 多声部改写 | `variation.js` |
 | 鼓点网格、鼓谱与采样 | `drum-kit.js`、`drum-editor.js`、`drum-bank.js` |
+| 打击垫录制与循环 | `drum-recorder.js`、`drum-take.js` |
 | 播放、采样与导出 | `music.js`、`voice.js`、`bank.js` |
 | 排谱、和弦估算与指法 | `sheet.js`、`notation.js`、`fingering.js` |
 
@@ -220,6 +243,7 @@ done
 
 | 版本 | 主要功能 | 源码 |
 | --- | --- | --- |
+| [v3.6.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.6.0) | 打击垫实时录制、循环叠录、可选自动对齐与网格修正 | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.6.0.zip) |
 | [v3.5.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.5.0) | 架子鼓采样、14 行网格、同时敲击多件鼓镲、重音与鼓谱 | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.5.0.zip) |
 | [v3.4.0](https://github.com/kxc1006/melody-ink/releases/tag/v3.4.0) | 默认英文，支持中英文即时切换，乐谱随界面语言导出 | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.4.0.zip) |
 | [v3.3.1](https://github.com/kxc1006/melody-ink/releases/tag/v3.3.1) | 长乐句滑动预览与试听跟随 | [ZIP](https://github.com/kxc1006/melody-ink/archive/refs/tags/v3.3.1.zip) |

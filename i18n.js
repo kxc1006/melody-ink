@@ -6,6 +6,12 @@ const Language = (() => {
   let english = true;
   try { english = localStorage.getItem(key) !== 'zh-CN' } catch {}
 
+  // A localized demo link overrides the first view, never the stored preference.
+  if (typeof location !== 'undefined' && typeof URLSearchParams !== 'undefined') {
+    const lang = new URLSearchParams(location.search).get('lang');
+    if (lang === 'en' || lang === 'zh') english = lang === 'en';
+  }
+
   function apply() {
     document.documentElement.lang = english ? 'en' : 'zh-CN';
     // Only annotated interface text is translated. Never inspect user content.

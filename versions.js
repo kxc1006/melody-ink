@@ -15,6 +15,7 @@ const Versions = (() => {
     ['调整音量前','Before volume change'], ['全曲改写前','Before arranging'],
     ['更换节拍器速度前','Before metronome change'], ['整曲变速前','Before speed change'],
     ['手动微调前','Before manual alignment'], ['智能对齐前','Before auto alignment'],
+    ['录鼓前','Before recording drums'], ['对齐鼓点前','Before snapping drums'],
     ['切换版本前','Before restoring a version']
   ]);
   // Count UTF-16 code units conservatively. Allow up to 2 MiB for history
@@ -46,7 +47,8 @@ const Versions = (() => {
         const m = other.notes[j];
         return n.p === m.p && n.len === m.len && n.span === m.span &&
           (part.tone !== 'drums' || (JSON.stringify(n.hits) === JSON.stringify(m.hits) &&
-            JSON.stringify(n.accents) === JSON.stringify(m.accents)));
+            JSON.stringify(n.accents) === JSON.stringify(m.accents) &&
+            (n.hits || [n.p]).every(k => (n.shifts?.[k] ?? 0) === (m.shifts?.[k] ?? 0))));
       });
     });
   }

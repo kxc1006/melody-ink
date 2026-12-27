@@ -79,10 +79,29 @@
       <button id="kitAdd" data-zh="＋ 小节" aria-label="Add bar" data-zh-aria-label="添加小节">+ Bar</button>
       <button id="kitClone" data-zh="复制小节" aria-label="Duplicate bar" data-zh-aria-label="复制小节">Duplicate</button>
       <button id="kitCut" data-zh="删小节" aria-label="Delete bar" data-zh-aria-label="删除小节">Delete bar</button>
+      <button id="kitSnap" hidden data-zh="全轨对齐" data-zh-title="将整条鼓轨对齐到最近的十六分音符，可撤销" title="Align the drum part to the nearest sixteenth. Undo to restore.">Align drums</button>
       <button id="kitAccent" aria-pressed="false" data-zh="重音" title="Edit accents or hold Shift" data-zh-title="切换重音，也可按住 Shift">Accent</button>
       <button id="kitAll" aria-pressed="false"></button>
      </div>
      <div id="kitScroll"><div id="kitGrid"></div></div>
+     <section id="takePanel" hidden aria-label="Pad recording" data-zh-aria-label="打击垫录制">
+      <div class="takeLine">
+       <button id="takeStart" aria-pressed="false">Record</button>
+       <div id="takeOptions">
+        <label><input id="takeQuantize" type="checkbox" checked><span data-zh="自动对齐">Auto-align</span></label>
+        <label><input id="takeLoop" type="checkbox" checked><span data-zh="循环叠录">Loop record</span></label>
+        <select id="takeLength" aria-label="Recording length" data-zh-aria-label="录制长度">
+         <option value="1" data-zh="1 小节">1 bar</option>
+         <option value="2" data-zh="2 小节">2 bars</option>
+         <option value="4" data-zh="4 小节">4 bars</option>
+         <option value="8" data-zh="8 小节">8 bars</option>
+        </select>
+       </div>
+       <button id="takeCancel" hidden data-zh="放弃录制">Discard</button>
+      </div>
+      <div class="takeMeter"><span id="takeStatus" role="status"></span>
+       <div id="takeLights" aria-hidden="true"></div><span id="takeDetail"></span></div>
+     </section>
      <div id="kitPads" hidden></div>
     </section>
     <div id="surface">
@@ -177,6 +196,8 @@
 <script src="quantize.js"></script>
 <script src="versions.js"></script>
 <script src="drum-kit.js"></script>
+<script src="drum-take.js"></script>
+<script src="drum-recorder.js"></script>
 <script src="drum-editor.js"></script>
 <script src="app.js"></script>
 </body></html>

@@ -878,3 +878,63 @@ dialog:has(#timingMode),dialog:has(#takeName){width:min(94%,510px)}
  #kitTools:after{content:"";flex-basis:100%;height:0}
  #kitPads{gap:4px}
 }
+
+/* Live pads. A single take uses the existing grid and audio transport. */
+#takePanel{border-top:1px solid var(--rule)}
+.takeLine,#takeOptions,#takeOptions label,.takeMeter{display:flex;align-items:center}
+.takeLine{gap:12px;min-height:52px;justify-content:space-between}
+#takeOptions{gap:18px;font-size:14px}
+#takeOptions label{gap:6px;cursor:pointer}
+#takeOptions input{width:16px;height:16px;cursor:pointer;accent-color:var(--accent);margin:0}
+#takeOptions select{font:inherit;font-weight:500;color:var(--ink);background:var(--slip);border:1px solid var(--rule);border-radius:0;padding:4px 5px;min-height:34px}
+#takeStart{color:#fff9ee;background:var(--accent);min-width:110px;min-height:38px;font-size:.94rem;font-weight:650;padding:0 13px}
+#takeStart:before{content:"";width:11px;height:11px;border-radius:50%;background:currentColor}
+#takeStart[aria-pressed=true]:before{border-radius:1px}
+#takeCancel{color:var(--accent);font-size:.93rem}
+#takeStart:focus-visible,#takeCancel:focus-visible{outline-offset:1px}
+.takeMeter{gap:12px;min-height:36px;border-top:1px solid var(--hair);font:13px var(--mono);font-variant-numeric:tabular-nums}
+#takeStatus{min-width:6.4em}
+#takeDetail{min-width:6.4em;text-align:right;color:var(--muted)}
+#takeLights{display:grid;flex:1;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px}
+#takeLights i{height:10px;background:#ded6c9}
+#takeLights i:nth-child(4n+1){background:#b7ac99}
+#takeLights i.on{background:var(--ink)}
+#takeLights i.cursor{background:var(--accent);outline:1px solid var(--accent);outline-offset:1px}
+.taking #takeStatus,.taking #takeDetail,.taking #takeCancel{color:var(--accent);font-weight:600}
+.taking #takeOptions{display:none}
+.taking #kitPads{border-top-color:var(--accent)}
+.taking #history,.taking #mixer,.taking #clips,.taking #navline,.taking .transport,.taking #overview{opacity:.52}
+.taking.counting #takeLights i{opacity:.35}
+.taking.counting #takeLights .cursor{opacity:1}
+.taking.counting #takeStatus{font-size:15px;min-width:5.55em}
+#kitSnap{font-weight:600;color:var(--accent)}
+.kitRow button.early:before,.kitRow button.late:after{content:"";position:absolute;top:3px;width:4px;height:4px;border-radius:100%;background:var(--lane)}
+.kitRow button.early:before{left:3px}
+.kitRow button.late:after{right:3px}
+@container(max-width:570px){
+ .takeLine{gap:6px;padding:6px 0;flex-wrap:wrap}
+ #takeOptions{gap:8px;font-size:13px}
+ #takeOptions label{min-height:34px;gap:4px}
+ #takeOptions input{width:15px;height:15px}
+ #takeOptions select{padding:3px}
+ #takeStart{min-width:85px;font-size:.9rem;padding:0 10px}
+ .takeMeter{font-size:12px;gap:8px}
+ #takeLights{gap:2px}
+ #takeStatus,#takeDetail{min-width:4.8em}
+ .taking.counting #takeStatus{font-size:13px;min-width:4.4em}
+}
+@container(max-width:410px){
+ #takeOptions{flex:1;justify-content:space-between}
+ #takeOptions:lang(en){flex-basis:100%}
+ .takeLine:lang(en){flex-wrap:wrap}
+ #takeOptions:lang(en) label{font-size:13px}
+ .takeLine:lang(en) #takeStart[aria-pressed=false]{flex:1}
+ #takeLights i{height:8px}
+}
+@container(max-width:333px){
+ #takeOptions{flex-basis:100%}
+ #takeStart[aria-pressed=false]{flex:1}
+ #takeOptions select{font-size:12px}
+ #takeOptions label{font-size:12px}
+ #takeStatus,#takeDetail{min-width:4em;font-size:11px}
+}

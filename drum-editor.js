@@ -22,6 +22,7 @@ const DrumEditor = (() => {
   }
   function panel(){
     const kit=isDrum(),pads=mode==='beat',reading=mode==='read';
+    DrumRecorder.panel();
     $('drumPanel').hidden=reading||!kit;
     document.querySelector('.sheetBar').hidden=kit;
     $('edit').hidden=kit;
@@ -36,11 +37,14 @@ const DrumEditor = (() => {
     $('clear').disabled=!n&&bars()===1;
     if(reading)return;
     $('kitTools').hidden=pads;$('kitScroll').hidden=pads;$('kitPads').hidden=!pads;
-    $('headline').innerHTML=pads?tr('跟着伴奏，<em>试试手感。</em>','Play along. <em>Try each sound.</em>'):
+    $('headline').innerHTML=pads?tr('跟着拍子，<em>敲出鼓点。</em>','Tap a beat. <em>Build a loop.</em>'):
       tr('点亮鼓点，<em>同列一起响。</em>','Tap a step. <em>Stack hits in a column.</em>');
     if(!track.muted&&track.volume)$('guide').textContent=pads?
-      tr('点鼓垫或按对应字母键试打，不写入作品。按住 Shift 加重音。','Tap a pad or press its key to play without recording. Hold Shift to accent.'):
+      tr('点鼓垫试打。点录制，数四拍后开始敲。每圈都能加鼓点。','Try the pads. Press Record, count four clicks, then add hits on each pass.'):
       tr('点鼓名试听，点格子添加或取消。每拍 4 格，点顶部数字定位。','Tap a name to listen, a cell to add or remove a hit, or a column heading to seek.');
+    if(!pads&&!$('kitSnap').hidden&&!track.muted&&track.volume)$('guide').textContent=tr(
+      '小点在左表示早，在右表示晚。点格子修改，或点「全轨对齐」一次调整整轨。',
+      'Left dots mark early hits, right dots late ones. Tap cells to edit or align the drum part.');
     if(!pads&&tempoNote())$('guide').textContent=tempoNote()+$('guide').textContent;
     $('kitAll').textContent=all?tr('常用行','Compact'):tr('全部 14 行','All 14');
     $('kitAll').setAttribute('aria-pressed',all);
@@ -56,7 +60,9 @@ const DrumEditor = (() => {
   }
   function hitPad(el,loud){
     if(!el)return;
+    const time=DrumRecorder.time();
     audition(+el.dataset.key,loud);
+    DrumRecorder.strike(+el.dataset.key,loud,time);
     el.classList.add('struck');
     clearTimeout(el.pulse);
     el.pulse=setTimeout(()=>el.classList.remove('struck'),115);
@@ -95,6 +101,13 @@ const DrumEditor = (() => {
         el.setAttribute('aria-pressed',n.hits.includes(key));
         el.setAttribute('aria-label',DrumKit.name(key)+' · '+label+(loud?tr(' · 重音',' · Accent'):''));
         el.classList.toggle('loud',loud);
+        const shift=n.shifts?.[key]||0;
+        const ms=Math.round(Math.abs(shift)*n.span*60000/song.bpm);
+        const timing=shift<0?tr('提前 '+ms+' 毫秒',ms+' ms early'):tr('滞后 '+ms+' 毫秒',ms+' ms late');
+        el.title=shift?timing:'';
+        if(shift)el.setAttribute('aria-label',el.getAttribute('aria-label')+' · '+timing);
+        el.classList.toggle('early',shift<0);
+        el.classList.toggle('late',shift>0);
       }
     }
     head(playing);
@@ -116,6 +129,7 @@ const DrumEditor = (() => {
     }
   }
   function follow(idx,force){
+    if(mode==='beat')DrumRecorder.resting(idx);
     if(idx>=0&&(force||Math.floor(idx/16)!==page())){
       const old=page();selected=idx;
       if(mode==='find'&&old!==page())draw();
@@ -166,7 +180,7 @@ const DrumEditor = (() => {
   }
   function paste(notes,start){
     stop();
-    const copied=notes.map(n=>DrumKit.step(n.hits,n.accents,stepSize()));
+    const copied=notes.map(n=>DrumKit.step(n.hits,n.accents,stepSize(),n.shifts));
     commit(()=>{
       track.notes=track.notes.slice(0,start).concat(copied,track.notes.slice(start));
       pad(track.notes);
@@ -225,5 +239,5 @@ const DrumEditor = (() => {
     });
     bind('kitPads',e=>{if(!e.detail)hitPad(e.target.closest('button'),e.shiftKey)});
   }
-  return {setup,panel,draw,follow,clear,paste,spark,onKey,pad,scoreModel,description,tempoNote};
+  return {setup,panel,draw,follow,showColumn,clear,paste,spark,onKey,pad,scoreModel,description,tempoNote};
 })();

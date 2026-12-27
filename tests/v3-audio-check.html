@@ -147,6 +147,12 @@ async function drumAudio(){
     error=Math.max(error,Math.abs(sum-together.samples[i]));
   }
   check(error<=2,tr('底鼓、军鼓和踩镲叠加误差 ','Kick, snare and hi-hat PCM sum error ')+error);
+  const late=await pcm(song(kit({...step([36]),shifts:{36:.4}})));
+  const early=await pcm(song(kit(step([]),{...step([36]),shifts:{36:-.4}})));
+  check(peak(late,0,.048)===0 && peak(late,.05,.12)>100 &&
+    peak(early,0,.073)===0 && peak(early,.075,.12)>100,
+    tr('自由录制的鼓点时间异常','Incorrect timing for unquantized drums'));
+  report('PASS  '+tr('自由录制的鼓点保留提前和延后时间','Early and late pad hits retain their timing in WAV.'));
   const ghost=await pcm(song(kit(step([100])))), accent=await pcm(song(kit(step([38],[38]))));
   const normal=peak(solo.get(38));
   check(peak(ghost)>100 && peak(ghost)<normal*.6 && peak(accent)>normal*1.1,tr('军鼓力度异常','Invalid snare dynamics'));
@@ -209,6 +215,14 @@ async function metro(c){
     check(before>=3&&collect.some(o=>o.frequency.value===1480),tr('跟随播放首拍异常','Missing downbeat during playback'));
     await wait(270);check(before===collect.length,tr('关闭后仍在打拍','Metronome continued after switching off'));
     report('PASS  '+tr('自由打拍、首拍重音、半拍中途起播、倍速、循环与实时开关','Practice click, accented downbeat, mid-beat start, speed, loop and live toggle.'));
+    stop();collect.length=0;
+    const pattern=kit(...Array.from({length:16},()=>step([])));
+    stop=Music.run({bpm:210,parts:[pattern]},{countIn:4,metronome:()=>true});
+    const pre=stop.clock();
+    await wait(1340);
+    check(pre<0 && stop.clock()>0 && collect.slice(0,5).map(o=>o.frequency.value).join(',')==='1480,990,990,990,1480',
+      tr('预备拍与录入起点不符','Count-in did not reach the recording downbeat'));
+    report('PASS  '+tr('四拍预备后从第一拍开始录制','Four count-in clicks lead into the recording downbeat.'));
   }finally{stop?.();if(own)Object.defineProperty(c,'createOscillator',own);else delete c.createOscillator}
 }
 button.onclick=async()=>{

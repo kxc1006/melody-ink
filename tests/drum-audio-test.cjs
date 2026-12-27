@@ -121,6 +121,77 @@ function liveEdits() {
   for(const v of voices.filter(v=>v.at>1)) near(v.off,.94);
   stop();
 }
+function monitoredTakes(){
+  const {Music,voices,tick}=setup();
+  const drums=kit(step(),step());
+  const stop=Music.run({bpm:40,parts:[drums]},{loop:()=>true});
+  const record=(time,i,key,cycle)=>{
+    tick(time);
+    Music.hear(step([key]),drums);
+    assert(Music.refreshDrums(0,drums,{key,step:i,cycle}));
+  };
+  // At 40 BPM, the next grid line can lie beyond the 160 ms look-ahead.
+  drums.notes[1]=step([36]);record(.215,1,36,0);
+  drums.notes[1]=step([36,42]);record(.22,1,42,0);
+  tick(.26); // Both snapped hits have already been monitored by the player.
+  assert.deepEqual(voices.map(v=>v.at),[.215,.22]);
+  // The last grid cell rolls forward onto the next pass's downbeat.
+  drums.notes[0]=step([49]);record(.59,0,49,1);
+  tick(.62);assert.equal(voices.length,3);
+  tick(1.0);
+  assert.deepEqual(voices.map(v=>v.pitch),[36,42,49,36,42]);
+  near(voices[3].at,1.15);near(voices[4].at,1.15);
+  // An overdub cancels a future attack in the same row but keeps its partner.
+  drums.notes[1]=step([36,42],[36]);record(1.01,1,36,1);
+  near(voices[3].off,1.01);assert.equal(voices[4].off,Infinity);
+  tick(1.4);near(voices.at(-1).at,1.525);assert.equal(voices.at(-1).pitch,49);
+  tick(1.76);
+  assert.deepEqual(voices.slice(-2).map(v=>[v.pitch,v.velocity]),[[36,120],[42,92]]);
+  stop();
+}
+
+function liveHats(){
+  const {Music,voices,tick}=setup();
+  const drums=kit(step([46]),step(),step([42]),step());
+  const stop=Music.run(song(drums));
+  tick(.12); // The original open hat is ringing. A future closed hat is queued.
+  drums.notes[1]=step([46]);
+  Music.hear({p:46},drums);
+  Music.refreshDrums(0,drums,{key:46,step:1,cycle:0});
+  assert.deepEqual(voices.map(v=>v.pitch),[46,42,46]);
+  near(voices[0].off,.12);
+  near(voices[2].off,.275);
+  stop();
+}
+async function looseTiming(){
+  const {Music,voices,tick}=setup();
+  const s=song(kit(
+    {...step([36,42,100]),shifts:{36:.4,42:.2}},
+    {...step([36,46],[36]),shifts:{36:-.4,46:.1}},
+    {...step([42]),shifts:{42:-.4}},
+    {...step([37]),shifts:{37:.92}}
+  ));
+  const data=Buffer.from(await Music.midi(s).arrayBuffer());
+  const begin=14+8+data.readUInt32BE(18);
+  assert.deepEqual([...data.subarray(begin+8)],[
+    0,255,33,1,0, 0,185,7,102,
+    0,153,38,42, 24,153,42,92, 24,153,36,92,
+    24,137,36,0, 0,153,36,120, // Retrigger the kick without cutting the other rows.
+    48,137,38,0, 12,153,46,92, 12,137,42,0,
+    48,137,36,0, 0,153,42,92, 60,137,46,0, 60,137,42,0,
+    129,30,153,37,92, 10,137,37,0, 0,255,47,0
+  ]);
+  await Music.wav(s);
+  assert.deepEqual(voices.map(v=>v.pitch),[38,42,36,36,46,42,37]);
+  [0,.025,.05,.075,.1375,.2,.49].forEach((at,i)=>near(voices[i].at,at));
+  near(voices[4].off,.2);
+  voices.length=0;
+  const stop=Music.run(s,{from:.06});
+  tick(.1);tick(.25);tick(.34);
+  assert.deepEqual(voices.map(v=>v.pitch),[36,46,42,37]);
+  [.04,.1025,.165,.455].forEach((at,i)=>near(voices[i].at,at));
+  stop();
+}
 async function exportsTest() {
   const {Music,voices,renders}=setup();
   const drums=kit(step([36,42],[36]),step([100,42]),step(),step([38]));
@@ -154,6 +225,6 @@ async function exportsTest() {
   assert(wav.readInt16LE(46)>30000 && wav.readInt16LE(46)<32767);
   assert.equal(wav.readInt16LE(48),-wav.readInt16LE(46));
 }
-preview();playback();liveEdits();
-exportsTest().then(()=>console.log('PASS drum chords, dynamics, hat choke, seek, looping, live edits, MIDI percussion and WAV tails'))
+preview();playback();liveEdits();monitoredTakes();liveHats();
+looseTiming().then(exportsTest).then(()=>console.log('PASS natural timing, monitored overdubs, drum chords, dynamics, hat choke, seek, looping, live edits, MIDI percussion and WAV tails'))
   .catch(e=>{console.error(e);process.exitCode=1});

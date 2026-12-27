@@ -79,9 +79,13 @@ try{
   song=copy(shelf.find(x=>x.id===lib.active)||example);
   showNames=!!lib.names;
 }catch{song=copy(example);localOK=false}
+// An invitation starts on a blank drum part, leaving saved songs intact.
+// Once edited, reopening this tab should restore the new project.
+let padEntry=new URLSearchParams(location.search).get('play')==='drums';
+if(padEntry)song={id:idOf(),title:tr('鼓点练习','Drum sketch'),bpm:96,parts:[newPart('drums')],active:0};
 const isDemo=()=>song.id==='demo';
 track=song.parts[song.active];
-let selected=isDemo()?3:track.tone==='drums'?0:track.notes.length-1,mode='find',emptyPitch=67;
+let selected=isDemo()?3:track.tone==='drums'?0:track.notes.length-1,mode=padEntry?'beat':'find',emptyPitch=67;
 let loop=false,running=null,undo=[],redo=[],drag=null,record=null,playing=-1,progress=0;
 let toastTimer,grid={},tapped=false,hover=-1,scrollPos=0,follow=selected,position=0,rate=1;
 let range=null,stash=[],cue=0,stopSnippet=null,randomSession=null,revision=0,overviewRev='';
@@ -102,6 +106,14 @@ function storeLocally(){
   catch{if(localOK)notice(tr('本机空间不足，请导出保存','Storage full. Export a copy to keep your work.'));localOK=false}
 }
 function save(){
+  if(padEntry){
+    padEntry=false;
+    try{
+      const url=new URL(location.href);
+      url.searchParams.delete('play');url.searchParams.delete('lang');
+      history.replaceState(history.state,'',url.href);
+    }catch{}
+  }
   if(!isDemo()){
     song.modified=Date.now();
     shelf=[copy(song),...shelf.filter(x=>x.id!==song.id)];
@@ -279,7 +291,7 @@ function syncPulse(beat){
   }
   clearTimeout(pulseTimer);
   if(document.hidden||!view.pulse||$('modal').open)return;
-  if(!running&&!freeStop){
+  if(!running&&!freeStop&&!DrumRecorder.active()){
     const ms=60000/pulseBpm, elapsed=performance.now()-pulseOrigin;
     paintPulse(Math.floor(elapsed/ms)%4);
     pulseTimer=setTimeout(syncPulse,Math.max(8,ms-elapsed%ms+1));
@@ -2384,6 +2396,7 @@ function versionDialog(){
         const x=a.notes[j],y=b.notes[j];
         if(isDrum(a)||isDrum(b)){
           if(JSON.stringify([x.hits,x.accents])!==JSON.stringify([y.hits,y.accents]))result.add(tr('鼓点','drum hits'));
+          if(JSON.stringify(x.shifts||{})!==JSON.stringify(y.shifts||{}))result.add(tr('鼓点时值','drum timing'));
         }else if(x.p!==y.p)result.add(tr('音高','pitch'));
         if(x.span!==y.span||x.len!==y.len)result.add(tr('节奏','rhythm'));
       }
@@ -2506,8 +2519,8 @@ bind('help',()=>{
        '<b>Display and language</b><br>Use the eye icon to show or hide instruments, the overview, tips and score markings. Use the language button in the top bar to switch between English and Simplified Chinese. This browser remembers your preferences.'),
     tr('<b>加一件乐器</b><br>点乐器栏的「＋」加入新乐器。可以复制旋律改出和声，也可以先拖动进度，从那里加入。点名称切换声部，用滑杆调音量，点喇叭静音。「···」可换音色或移除声部。',
        '<b>Add an instrument</b><br>Tap + in the instrument panel. Copy the melody to build a harmony, or drag the playhead first to start the new part there. Tap a name to select that part. Drag its volume slider or tap the speaker to mute. Open the three-dot menu to change instruments or remove a part.'),
-    tr('<b>架子鼓</b><br>点乐器栏的「＋」，选「架子鼓」。点行名试听，点格子添加或取消鼓点。同列可以叠加不同鼓声。点「全部 14 行」找脚踩镲、军鼓幽灵音等奏法。开启「重音」或按住 Shift 点格子，只改变这一下的力度。「打击垫」可以跟着伴奏试打，不会录入。鼓谱上带圈的鼓点是重音。',
-       '<b>Drum kit</b><br>Tap + in Parts and choose Drum kit. Tap a row name to listen or a cell to add or remove a hit. Stack hits in the same column. All 14 reveals the pedal hi-hat, ghost snare and other sounds. Use Accent or Shift-click to change a single hit. Play along on Pads without recording. Rings on the drum score mark accents.'),
+    tr('<b>架子鼓</b><br>点乐器栏的「＋」，选「架子鼓」。点行名试听，点格子添加或取消鼓点。同列可以叠加不同鼓声。点「全部 14 行」找脚踩镲、军鼓幽灵音等奏法。开启「重音」或按住 Shift 点格子，只改变这一下的力度。「打击垫」默认试打。点「录制」后预备四拍，从当前小节开始。循环叠录可逐圈加鼓点。关闭「自动对齐」可保留实际敲击时间。「停止录制」后在网格修改，或点「全轨对齐」将鼓点放到最近的十六分音符。空格停止，Esc 放弃。鼓谱上带圈的鼓点是重音。',
+       '<b>Drum kit</b><br>Tap + in Parts and choose Drum kit. Tap a row name to listen or a cell to add or remove a hit. Stack hits in the same column. All 14 reveals the pedal hi-hat, ghost snare and other sounds. Use Accent or Shift-click to change a single hit. Use Pads for practice. Record starts at the current bar after four clicks. Layer hits with Loop record. Turn off Auto-align to preserve your timing. Stop to edit on the grid or use Align drums to snap the part to sixteenths. Space stops and Escape discards the take. Rings on the drum score mark accents.'),
     tr('<b>看合奏</b><br>点「全部声部」，用不同颜色显示各声部实际音高和发声时间。可以直接点另一声部的音切换。再次点击回到单独编辑。',
        '<b>See all parts</b><br>Tap All parts to see each part in its own color, at its sounding pitch and time. Tap another part’s note to select it. Tap All parts again to edit a single part.'),
     tr('<b>键盘</b><br>上下键试听，回车在末尾加音，左右键选择已有音，删除键删除。空格控制播放，在敲节奏时用空格敲击。用 Shift 加点击选择一段，或直接输入起止编号。Ctrl / ⌘ 加 C、V 可跨声部复制、粘贴。',
@@ -2562,6 +2575,7 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('keyup',e=>{if(e.key===' ')tapEnd('kbd')});
 function suspend(){
+  if(DrumRecorder.active())DrumRecorder.finish(true);
   quietPractice();seekDrag=null;
   if(drag)endDrawing({pointerId:drag.pointer},true);
   if(record||running){stop(false);cancelTap();render()}else Music.hush();
@@ -2571,6 +2585,7 @@ window.addEventListener('pagehide',()=>{suspend();stopRandom();if(randomSession)
 window.addEventListener('blur',suspend);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
 new ResizeObserver(()=>{if(!drag){reveal(record?.i??(playing>=0?playing:selected));draw()}}).observe(graph);
+DrumRecorder.setup();
 DrumEditor.setup();
 document.fonts.ready.then(draw);
 reveal(selected);render();

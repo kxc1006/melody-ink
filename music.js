@@ -19,7 +19,7 @@ const Music = (() => {
       if (!Number.isInteger(key) || key <= 0 || key > 127) continue;
       const accent = n.accents?.includes(key);
       const velocity = key === 100 ? (accent ? 58 : 42) : (accent ? 120 : 92);
-      hits.push({pitch:drumPitch(key), velocity});
+      hits.push({key, pitch:drumPitch(key), velocity});
     }
     return hits;
   }
@@ -83,11 +83,21 @@ const Music = (() => {
   function drumEvents(part) {
     const events = [], offset = part.offset || 0;
     let at = offset;
-    for (const n of part.notes) {
-      // The logical gate is used for MIDI and seek only. Samples decay naturally.
-      for (const hit of drumHits(n)) events.push({at, off:at + n.span, ...hit});
+    for (const [step, n] of part.notes.entries()) {
+      for (const hit of drumHits(n)) {
+        // Offsets are fractions of a step, so they survive a change of BPM.
+        // Use the original key here: a ghost snare has a separate grid row.
+        const shift = n.shifts?.[hit.key];
+        const fraction = Number.isFinite(shift) ? Math.max(-.5, Math.min(1 - 1e-7, shift)) : 0;
+        const onset = Math.max(0, at + fraction * n.span);
+        events.push({step, at:onset, ...hit});
+      }
       at += n.span;
     }
+    events.sort((a,b) => a.at - b.at);
+    // The uniform logical gate keeps seek boundaries monotonic. Samples ring
+    // naturally. A late hit in the last cell must not extend the MIDI bar.
+    for (const e of events) e.off = Math.min(at, e.at + part.notes[0].span);
     return {events, offset, end:at};
   }
   // Freeze event positions in beats. Rests advance the clock even on silent tracks.
@@ -143,8 +153,8 @@ const Music = (() => {
   function mix(index, part) {
     mixer?.(index, level(part));
   }
-  function refreshDrums(index, part) {
-    return refreshKit?.(index, part) ?? false;
+  function refreshDrums(index, part, monitored) {
+    return refreshKit?.(index, part, monitored) ?? false;
   }
   // Within one part both onset and note-off times are monotonic.
   function firstAfter(events, beat) {
@@ -188,7 +198,7 @@ const Music = (() => {
         osc.stop(at + .044);
       }
     }
-    function cancelAfter(pass = -1) {
+    function cancelAfter(pass = -2) {
       for (const [key, item] of active) {
         if (item.pass <= pass) continue;
         item.env.disconnect();
@@ -227,7 +237,7 @@ const Music = (() => {
     };
   }
 
-  function run(song, {from = 0, rate = 1, loop = () => false, metronome = () => false, show = () => {}, done = () => {}} = {}) {
+  function run(song, {from = 0, rate = 1, countIn = 0, loop = () => false, metronome = () => false, show = () => {}, done = () => {}} = {}) {
     // Silent buses still receive scheduled voices, so an unmute during a held
     // note restores its current envelope and phase without replaying the attack.
     const c = wake(), {tracks, end, unit} = score(song, true);
@@ -248,21 +258,54 @@ const Music = (() => {
     const speed = Number.isFinite(rate) && rate > 0 ? rate : 1;
     const seconds = unit / speed, length = end * unit;
     const initial = Math.max(0, Math.min(length, from));
-    const notBefore = c.currentTime + .025, origin = notBefore - initial / speed;
+    const lead = Number.isFinite(countIn) ? Math.max(0, Math.trunc(countIn)) : 0;
+    const countStart = c.currentTime + .025;
+    const notBefore = countStart + lead * seconds, origin = notBefore - initial / speed;
     const period = end * seconds;
+    // Pad input reads the audio clock directly, including count-in and loop
+    // number, independently of the animation frame rate or scheduling window.
+    let frozen;
+    const clock = () => frozen ?? (Math.max(c.currentTime, countStart) - origin) * speed;
     let cycle = 0, running = true, timer, frame;
     const voices = new Set(), hats = [];
     const cursors = tracks.map(() => 0);
     let queuedCycle = -1, queuedUntil = notBefore;
+    const monitoredHits = new Map();
+    const hitId = (i, e) => i + '/' + e.step + '/' + e.key;
 
-    // Keep already scheduled audio intact. Resume the edited drum track at
-    // the exact look-ahead boundary, without restarting any other voice.
-    refreshKit = (index, part) => {
+    // Resume the edited drum track at the exact look-ahead boundary. A pad
+    // already sounded by the player must not echo when snapped into the future.
+    refreshKit = (index, part, monitored) => {
       if (!running || part?.tone !== 'drums') return false;
       const i = tracks.findIndex(t => t.index === index && t.tone === 'drums');
       if (i < 0) return false;
       const track = tracks[i], kit = drumEvents(part);
       if (kit.offset !== track.offset || Math.abs(kit.end - track.end) > 1e-8) return false;
+      if (monitored) {
+        const pass = monitored.cycle ?? cycle;
+        if (!monitoredHits.has(pass)) monitoredHits.set(pass, new Set());
+        monitoredHits.get(pass).add(hitId(i, monitored));
+        // A previous take can already be queued for this step. Cancel only
+        // the replaced sound. Let the monitored hat choke, or be choked by,
+        // hats on the same track in the order they actually sound.
+        const liveHat = isHat(monitored.key) && previewHats[0];
+        if (liveHat) hats[i] = liveHat;
+        const now = c.currentTime;
+        for (const v of voices) {
+          if (v.track !== i) continue;
+          if (v.cycle === pass && v.step === monitored.step && v.at >= now &&
+              (v.key === monitored.key || !part.notes[v.step].hits?.includes(v.key))) {
+            v.voice.stop(now);
+            voices.delete(v);
+          } else if (liveHat && isHat(v.key)) {
+            if (v.at <= now) v.voice.stop(now);
+            else {
+              hats[i].stop(v.at);
+              hats[i] = v.voice;
+            }
+          }
+        }
+      }
       const changed = !!kit.events.length !== !!track.events.length;
       track.events = kit.events;
       const start = origin + Math.max(0, queuedCycle) * period;
@@ -279,6 +322,7 @@ const Music = (() => {
 
     function stop(natural = false) {
       if (!running) return;
+      frozen = natural ? (cycle + 1) * length : clock();
       running = false;
       if (mixer === update) { mixer = null; refreshKit = null; }
       clearInterval(timer);
@@ -296,6 +340,12 @@ const Music = (() => {
     }
     function schedule() {
       if (!running) return;
+      if (lead && c.currentTime < notBefore) {
+        const before = Math.max(c.currentTime, countStart);
+        // Pass -1 belongs to the count-in alone, never to a loop iteration.
+        click.queue(-1, countStart, seconds, before, lead);
+        if (before + ahead <= notBefore) return;
+      }
       const now = Math.max(c.currentTime, notBefore), repeat = loop();
       if (!period || (!repeat && now >= origin + (cycle + 1) * period)) {
         stop(true);
@@ -304,6 +354,7 @@ const Music = (() => {
         return;
       }
       if (repeat) cycle = Math.max(cycle, Math.floor((now - origin) / period));
+      for (const pass of monitoredHits.keys()) if (pass < cycle) monitoredHits.delete(pass);
       for (const item of voices) {
         if (!repeat && item.cycle > cycle) {
           item.voice.stop(now);
@@ -323,7 +374,7 @@ const Music = (() => {
         for (let pass = cycle; pass <= last; pass++) {
           click.queue(pass, origin + pass * period, seconds, now, end);
         }
-      } else click.cancelAfter();
+      } else click.cancelAfter(-1);
       queuedUntil = now + ahead;
       for (let pass = Math.max(cycle, queuedCycle); pass <= last; pass++) {
         const start = origin + pass * period;
@@ -338,8 +389,10 @@ const Music = (() => {
             if (tone === 'drums' && pass === 0 && e.at * unit < initial - 1e-8) continue;
             const onset = Math.max(now, start + e.at * seconds);
             if (tone === 'drums') {
+              if (monitoredHits.get(pass)?.has(hitId(i, e))) continue;
               const voice = strike(c, buses[i], e, onset, hats, i);
-              voices.add({voice, off:onset + ring(e.pitch), cycle:pass, drum:true});
+              voices.add({voice, off:onset + ring(e.pitch), cycle:pass, drum:true,
+                at:onset, track:i, step:e.step, key:e.key});
               continue;
             }
             const off = start + e.off * seconds;
@@ -363,7 +416,7 @@ const Music = (() => {
     timer = setInterval(schedule, 30);
     frame = requestAnimationFrame(follow);
     if (period && (initial < length || loop())) schedule();
-    return () => stop();
+    return Object.assign(() => stop(), {clock});
   }
 
   // Standard MIDI File type 1, conductor track and one track per audible instrument.
@@ -394,22 +447,31 @@ const Music = (() => {
       if (!drums) bytes.push(0,192|ch,programs[tone] ?? 0);
       bytes.push(0,176|ch,7,Math.max(1, Math.round(127 * volume)));
       let last = 0;
-      for (let j = 0; j < events.length;) {
-        const e = events[j], first = j;
-        const on = Math.max(last, tick(e.at)), off = Math.max(on + 1, tick(e.off));
-        // All note-ons in one drum step must land on the same tick. Write the
-        // note-offs afterwards so adjacent repetitions release before retrigger.
-        do {
-          const hit = events[j++];
-          const key = Math.max(0, Math.min(127, Math.round(hit.pitch)));
-          bytes.push(...delta(on - last),144|ch,key,hit.velocity ?? 92);
-          last = on;
-        } while (drums && j < events.length && events[j].at === e.at);
-        for (let k = first; k < j; k++) {
-          const key = Math.max(0, Math.min(127, Math.round(events[k].pitch)));
-          bytes.push(...delta(off - last),128|ch,key,0);
-          last = off;
+      // Microtimed notes can start before another voice releases. Order all
+      // edges by tick, shortening a gate only to retrigger the same MIDI key.
+      const edges = [], previous = new Map();
+      for (const e of events) {
+        const key = Math.max(0, Math.min(127, Math.round(e.pitch)));
+        const on = drums ? Math.min(tick(e.at), Math.max(0, tick(end) - 1)) : tick(e.at);
+        const off = Math.max(on + 1, tick(e.off));
+        const prior = previous.get(key);
+        if (prior && prior.start.time === on) {
+          // Two attacks below MIDI tick resolution encode as a single strike.
+          prior.start.velocity = Math.max(prior.start.velocity, e.velocity ?? 92);
+          prior.release.time = Math.max(prior.release.time, off);
+          continue;
         }
+        if (prior) prior.release.time = Math.min(prior.release.time, on);
+        const start = {time:on, command:144, key, velocity:e.velocity ?? 92};
+        const release = {time:off, command:128, key, velocity:0};
+        edges.push(start, release);
+        previous.set(key, {start, release});
+      }
+      // At the same tick, release before retriggering. Preserve chord order.
+      edges.sort((a,b) => a.time - b.time || a.command - b.command);
+      for (const e of edges) {
+        bytes.push(...delta(e.time - last), e.command|ch, e.key, e.velocity);
+        last = e.time;
       }
       chunk(bytes, last);
     });
