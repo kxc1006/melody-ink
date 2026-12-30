@@ -8,6 +8,8 @@ The main editor opens in English on your first visit. Use the language button in
 
 Melody Ink runs locally without an account, a microphone or a build step.
 
+**What happens when two taps round to the same beat?** The [timing engine](quantize.js) tries a finer grid around those taps. When you edit just a selection, it keeps the next unselected note in place so a correction won't shift the rest of the phrase. [Timing tests](tests/quantize-test.cjs) · [Pulse tests](tests/pulse-test.cjs)
+
 ## Start with a blank page
 
 Your first visit opens an empty electric piano part. Tap **Test sound** to hear a single note without adding it to the score. Choose **Open demo** to explore a two-part example. On narrow screens, open **···** at the top for projects, display settings, versions and export.
@@ -164,6 +166,8 @@ Code © 2026 kxc1006, distributed under the [MIT License](LICENSE). Instrument s
 编辑器主页首次打开默认使用英文。点顶部的「中文」即可切换为简体中文，点「EN」切回英文。浏览器会为当前站点记住语言选择。切换时保留作品、选段、播放位置和撤销记录。
 
 音迹支持离线运行，无需注册、麦克风或编译安装。
+
+**两次敲击对齐到同一拍，怎么办？** [节奏对齐模块](quantize.js)会在这两次敲击附近尝试更细的网格。只调整选区时，选区后的第一个音符保持原位，避免修正一处却把后面整段推走。[节奏测试](tests/quantize-test.cjs) · [脉冲测试](tests/pulse-test.cjs)
 
 ### 从空白开始
 
