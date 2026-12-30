@@ -126,5 +126,61 @@ const Versions = (() => {
     try { localStorage.removeItem(key); return true; }
     catch { return false; }
   }
-  return {save,list,remove,clear,sameMusic};
+  // Portable files contain one editable draft, never shelf IDs or local history.
+  const maxBytes = 2 * 1024 * 1024;
+  function projectFile(song) {
+    const {title, bpm, active, parts} = song;
+    return JSON.stringify({format:'melody-ink', version:1, title, bpm, active, parts});
+  }
+
+  function readProject(raw, tones, scales) {
+    function check(ok) { if (!ok) throw Error('Invalid Melody Ink project'); }
+    function number(x, lo, hi, integer=false) {
+      check(Number.isFinite(x) && x>=lo && x<=hi && (!integer || Number.isInteger(x)));
+      return x;
+    }
+    check(typeof raw==='string' && raw.length<=maxBytes);
+    const doc = JSON.parse(raw);
+    check(doc?.format==='melody-ink' && doc.version===1);
+    check(typeof doc.title==='string' && doc.title.trim() && doc.title.length<=160);
+    check(Array.isArray(doc.parts) && doc.parts.length>=1 && doc.parts.length<=64);
+    let count = 0;
+    const parts = doc.parts.map(p=>{
+      check(typeof p.tone==='string' && Object.hasOwn(tones,p.tone));
+      check(typeof p.scale==='string' && Object.hasOwn(scales,p.scale));
+      check(typeof p.muted==='boolean' && Array.isArray(p.notes));
+      if(p.tone==='drums')check(p.notes.length>0 && p.notes.length%16===0);
+      const offset=number(p.offset,0,16384);
+      let beats=offset;
+      const notes=p.notes.map(n=>{
+        check(++count<=32768);
+        const span=number(n.span,Number.EPSILON,16384);
+        beats+=span;
+        check(beats<=16384);
+        if(p.tone==='drums'){
+          const {hits,accents,shifts}=n;
+          check(Array.isArray(hits) && hits.length<=64 && Array.isArray(accents));
+          check(accents.length<=hits.length && accents.every(k=>hits.includes(k)));
+          if(shifts!==undefined){
+            check(shifts && typeof shifts==='object' && !Array.isArray(shifts));
+            for(const [k,v] of Object.entries(shifts)){
+              check(hits.includes(+k));
+              number(v,-.5,.999);
+            }
+          }
+          const step=DrumKit.step(hits,accents,span,shifts);
+          check(step.hits.length===hits.length && step.accents.length===accents.length);
+          return step;
+        }
+        const note={p:number(n.p,0,127,true),span,len:number(n.len,0,span+1e-8)};
+        if(n.velocity!==undefined)note.velocity=number(n.velocity,0,127);
+        return note;
+      });
+      return {tone:p.tone,scale:p.scale,shift:number(p.shift,-12,12,true),
+        volume:number(p.volume,0,1),muted:p.muted,offset,notes};
+    });
+    return {title:doc.title,bpm:number(doc.bpm,40,220),
+      active:number(doc.active,0,parts.length-1,true),parts};
+  }
+  return {save,list,remove,clear,sameMusic,projectFile,readProject,maxBytes};
 })();

@@ -8,6 +8,8 @@ The main editor opens in English on your first visit. Use the language button in
 
 Melody Ink runs locally without an account, a microphone or a build step.
 
+![The pitch editor with a blank electric piano part and the project toolbar](docs/editor-en.png)
+
 **What happens when two taps round to the same beat?** The [timing engine](quantize.js) tries a finer grid around those taps. When you edit just a selection, it keeps the next unselected note in place so a correction won't shift the rest of the phrase. [Timing tests](tests/quantize-test.cjs) · [Pulse tests](tests/pulse-test.cjs)
 
 ## Start with a blank page
@@ -96,7 +98,36 @@ Songs and their versions are stored in this browser’s `localStorage` for the c
 
 **Versions** lets you name, audition, compare and restore snapshots. Each song keeps up to 12 automatic versions plus named versions, subject to storage limits. History starts with v3.2.0. Switching saves the current draft first and restores the notes, tempo, instruments and mix while keeping the song title. Deleting a song also deletes its versions.
 
-**Before clearing browser data**, export MIDI and WAV. The MIDI file preserves notes and the WAV file preserves audio. The editor cannot import them to restore an editable project.
+**To keep editing on another device**, choose **Projects → Save project**.
+Open **Projects → Import a copy** on the other device and select the
+`.melody.json` file. The draft includes all parts, timing, tempo and mix.
+It never replaces a project or transfers undo history, saved versions or browser
+settings. Check the imported copy before clearing site data. Project files are
+limited to 2 MiB, 64 parts and 32,768 events. MIDI and WAV are separate exports.
+
+### Why a local grid?
+
+```mermaid
+flowchart LR
+    A[Absolute beat positions] --> B[Snap boundaries]
+    B --> C{Spacing preserved?}
+    C -->|No| D[Halve local grid step]
+    D --> B
+    C -->|Yes| E[Blend by strength]
+    E --> F[Rebuild intervals with a fixed end]
+```
+
+[Boundary alignment](quantize.js) refines an interval when snapping shrinks it
+below 30% or stretches it above 210% of its original length. The boundary after
+a selection stays fixed. After 30 unsuccessful passes, the routine returns the
+original boundaries. For *n* selected boundaries, this step uses O(n) space and
+O(30n) worst-case time. Applying an edit also copies the whole project.
+
+Run `INK_BENCH=1 node tests/quantize-test.cjs` in a POSIX shell. A Windows
+run with Node 24.13.1 measured **9.38 ms median, 10.04 ms p95** for 3,072
+synthetic events (5 warm-ups, 31 runs, including cloning, excluding rendering).
+[Automated checks](https://github.com/kxc1006/melody-ink/actions/workflows/checks.yml)
+verify the timing rules without imposing a hardware-dependent speed limit.
 
 ## Run locally and test
 
@@ -166,6 +197,8 @@ Code © 2026 kxc1006, distributed under the [MIT License](LICENSE). Instrument s
 编辑器主页首次打开默认使用英文。点顶部的「中文」即可切换为简体中文，点「EN」切回英文。浏览器会为当前站点记住语言选择。切换时保留作品、选段、播放位置和撤销记录。
 
 音迹支持离线运行，无需注册、麦克风或编译安装。
+
+![音迹的找音高界面和作品工具栏](docs/editor-zh.png)
 
 **两次敲击对齐到同一拍，怎么办？** [节奏对齐模块](quantize.js)会在这两次敲击附近尝试更细的网格。只调整选区时，选区后的第一个音符保持原位，避免修正一处却把后面整段推走。[节奏测试](tests/quantize-test.cjs) · [脉冲测试](tests/pulse-test.cjs)
 
@@ -255,7 +288,13 @@ Code © 2026 kxc1006, distributed under the [MIT License](LICENSE). Instrument s
 
 在「版本」中可以给作品命名存档、试听、比较和恢复。自 v3.2.0 起，每首最多保留 12 份自动版本，命名版另存，受本地空间限制。切换前会先保存当前稿，再恢复所选版本的音符、速度、音色和混音，保留当前作品名。删除作品也会删除它的历史版本。
 
-**清理浏览器数据前请先导出 MIDI 和 WAV。** 它们可以保留音符或音频，当前版本还不能通过导入这些文件还原可编辑工程。
+**换设备后继续编辑：** 在「作品」中选「下载当前工程」，在另一台设备选「导入为新作品」，打开 `.melody.json` 文件。工程保留当前稿的所有声部、时值、速度和混音，不会替换同名作品，不包含撤销记录、历史版本或浏览器设置。确认副本能打开再清理浏览器数据。上限为 2 MiB、64 个声部、32,768 个事件。MIDI 和 WAV 仍可单独导出。
+
+### 为什么只在局部细分？
+
+[节奏对齐模块](quantize.js)先计算绝对拍点。若对齐后相邻间隔缩至原来的 30% 以下或拉长至 210% 以上，则局部减半网格步长后重试，选区后第一个音的起点保持固定。最多尝试 30 轮，仍不合适就保留原拍点。对 n 个边界，该步骤需要 O(n) 空间和最坏 O(30n) 时间，应用编辑还要复制整个工程。
+
+在 PowerShell 中先设置 `$env:INK_BENCH='1'`，再执行 `node tests/quantize-test.cjs`。一次 Windows、Node 24.13.1 实测中，3,072 个模拟事件的处理耗时中位数为 9.38 毫秒，p95 为 10.04 毫秒（预热 5 次，测量 31 次，含复制，不含渲染）。[自动检查](https://github.com/kxc1006/melody-ink/actions/workflows/checks.yml)验证行为，不把本机速度当成统一标准。
 
 ### 本地运行与测试
 

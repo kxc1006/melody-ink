@@ -94,6 +94,9 @@ h2{font-size:1.48rem}
 #box .plain,.pair button,.option{border:1px solid var(--rule);padding:0 12px}
 #box .primary{background:var(--accent);color:white;border-color:var(--accent);padding:0 16px}
 #box .pair{gap:8px}
+#box .projectFiles{flex-wrap:wrap}
+#box .projectFiles button{flex:1 1 120px;padding:0 6px}
+#box #projectFile[hidden]{display:none}
 .pair button{min-width:43px}
 .group{display:flex;gap:5px;flex-wrap:wrap}
 #box .group .option{flex:1 0 26%;padding:0 5px}

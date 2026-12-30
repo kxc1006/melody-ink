@@ -106,6 +106,9 @@ h2{font-size:1.48rem}
 #box .plain,.pair button,.option{border:1px solid var(--rule);padding:0 12px}
 #box .primary{background:var(--accent);color:white;border-color:var(--accent);padding:0 16px}
 #box .pair{gap:8px}
+#box .projectFiles{flex-wrap:wrap}
+#box .projectFiles button{flex:1 1 120px;padding:0 6px}
+#box #projectFile[hidden]{display:none}
 .pair button{min-width:43px}
 .group{display:flex;gap:5px;flex-wrap:wrap}
 #box .group .option{flex:1 0 26%;padding:0 5px}
@@ -3494,7 +3497,63 @@ const Versions = (() => {
     try { localStorage.removeItem(key); return true; }
     catch { return false; }
   }
-  return {save,list,remove,clear,sameMusic};
+  // Portable files contain one editable draft, never shelf IDs or local history.
+  const maxBytes = 2 * 1024 * 1024;
+  function projectFile(song) {
+    const {title, bpm, active, parts} = song;
+    return JSON.stringify({format:'melody-ink', version:1, title, bpm, active, parts});
+  }
+
+  function readProject(raw, tones, scales) {
+    function check(ok) { if (!ok) throw Error('Invalid Melody Ink project'); }
+    function number(x, lo, hi, integer=false) {
+      check(Number.isFinite(x) && x>=lo && x<=hi && (!integer || Number.isInteger(x)));
+      return x;
+    }
+    check(typeof raw==='string' && raw.length<=maxBytes);
+    const doc = JSON.parse(raw);
+    check(doc?.format==='melody-ink' && doc.version===1);
+    check(typeof doc.title==='string' && doc.title.trim() && doc.title.length<=160);
+    check(Array.isArray(doc.parts) && doc.parts.length>=1 && doc.parts.length<=64);
+    let count = 0;
+    const parts = doc.parts.map(p=>{
+      check(typeof p.tone==='string' && Object.hasOwn(tones,p.tone));
+      check(typeof p.scale==='string' && Object.hasOwn(scales,p.scale));
+      check(typeof p.muted==='boolean' && Array.isArray(p.notes));
+      if(p.tone==='drums')check(p.notes.length>0 && p.notes.length%16===0);
+      const offset=number(p.offset,0,16384);
+      let beats=offset;
+      const notes=p.notes.map(n=>{
+        check(++count<=32768);
+        const span=number(n.span,Number.EPSILON,16384);
+        beats+=span;
+        check(beats<=16384);
+        if(p.tone==='drums'){
+          const {hits,accents,shifts}=n;
+          check(Array.isArray(hits) && hits.length<=64 && Array.isArray(accents));
+          check(accents.length<=hits.length && accents.every(k=>hits.includes(k)));
+          if(shifts!==undefined){
+            check(shifts && typeof shifts==='object' && !Array.isArray(shifts));
+            for(const [k,v] of Object.entries(shifts)){
+              check(hits.includes(+k));
+              number(v,-.5,.999);
+            }
+          }
+          const step=DrumKit.step(hits,accents,span,shifts);
+          check(step.hits.length===hits.length && step.accents.length===accents.length);
+          return step;
+        }
+        const note={p:number(n.p,0,127,true),span,len:number(n.len,0,span+1e-8)};
+        if(n.velocity!==undefined)note.velocity=number(n.velocity,0,127);
+        return note;
+      });
+      return {tone:p.tone,scale:p.scale,shift:number(p.shift,-12,12,true),
+        volume:number(p.volume,0,1),muted:p.muted,offset,notes};
+    });
+    return {title:doc.title,bpm:number(doc.bpm,40,220),
+      active:number(doc.active,0,parts.length-1,true),parts};
+  }
+  return {save,list,remove,clear,sameMusic,projectFile,readProject,maxBytes};
 })();
 
 </script>
@@ -6920,7 +6979,60 @@ function versionDialog(){
 bind('history',versionDialog);
 
 function library(){
-  modal(tr('我的作品','Projects'),'<button id="addSong" class="primary">＋ '+tr('新建空白旋律','New melody')+'</button><p>'+tr('自动保存在当前浏览器。清理数据前，请先导出重要的旋律。','Projects save automatically in this browser. Export any melodies you want to keep before clearing browser data.')+'</p><div id="list"></div>');
+  modal(tr('我的作品','Projects'),
+    '<button id="addSong" class="primary">＋ '+tr('新建空白旋律','New melody')+'</button>'+
+    '<div class="pair projectFiles"><button id="saveProject">'+tr('下载当前工程','Save project')+'</button>'+
+    '<button id="openProject">'+tr('导入为新作品','Import a copy')+'</button></div>'+
+    '<input type="file" hidden id="projectFile" accept=".json,application/json">'+
+    '<p id="projectStatus" role="status">'+tr('工程文件仅包含当前稿，不含历史版本。','Project files contain the current draft, not its version history.')+'</p><div id="list"></div>');
+  const fileInput=$('projectFile'),status=$('projectStatus');
+  bind('saveProject',()=>{
+    const raw=Versions.projectFile(song);
+    const blob=new Blob([raw],{type:'application/json'});
+    try{
+      if(blob.size>Versions.maxBytes)throw Error();
+      Versions.readProject(raw,toneNames,scales);
+    }catch{
+      status.textContent=tr('当前作品超出工程文件限制，请保留浏览器数据。','Draft exceeds project limits. Keep your browser data.');
+      return;
+    }
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(blob);
+    link.download=song.title.replace(/[\\/:*?"<>|]/g,'_')+'.melody.json';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),45000);
+  });
+  bind('openProject',()=>fileInput.click());
+  fileInput.onchange=async()=>{
+    const file=fileInput.files[0];
+    if(!file)return;
+    fileInput.value='';
+    let draft;
+    try{
+      if(file.size>Versions.maxBytes)throw Error();
+      draft=Versions.readProject(await file.text(),toneNames,scales);
+    }catch{
+      status.textContent=tr('请选择有效的音迹工程文件（最大 2 MiB）。','Select a valid Melody Ink project (up to 2 MiB).');
+      return;
+    }
+    if(!fileInput.isConnected||!md.open||inTutorial)return;
+    const imported={...draft,id:idOf(),modified:Date.now()};
+    if(shelf.some(s=>s.title===draft.title)){
+      let i=1;
+      do{imported.title=draft.title.slice(0,140)+tr(' · 副本 ',' · Copy ')+i++}
+      while(shelf.some(s=>s.title===imported.title));
+    }
+    // Check the complete shelf fits before switching away from the current draft.
+    try{
+      localStorage.setItem(KEY,JSON.stringify({shelf:[imported,...shelf],active:imported.id,names:showNames}));
+    }catch{
+      status.textContent=tr('空间不足，未导入。现有作品不变。','Storage full. Nothing was imported or replaced.');
+      return;
+    }
+    close();
+    changeTrack(imported);
+    notice(tr('已导入为新作品','Imported as a new project'));
+  };
   bind('addSong',()=>{close();blank()});
   for(const s of [...shelf,example]){
     const row=document.createElement('div');row.className='folderRow';

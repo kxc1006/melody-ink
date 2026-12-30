@@ -91,6 +91,16 @@ assert.equal(run(two,{scope:'selection',range:[6,9]}).total,0);
 assert.equal(run(song(fixture(2.1,[])),{scope:'all'}).total,0);
 const dense=song(fixture(.013,Array.from({length:3072},(_,i)=>.042+(i%7)*.012)));
 run(dense,{step:1,length:true});
+if(process.env.INK_BENCH==='1'){
+  const align=()=>Q.apply(dense,{step:1,length:true});
+  for(let n=0;n<5;n++)align();
+  const ms=Array.from({length:31},()=>{
+    const start=performance.now();
+    align();
+    return performance.now()-start;
+  }).sort((a,b)=>a-b);
+  console.log('3072 events, 31 runs: median '+ms[15].toFixed(2)+' ms; p95 '+ms[29].toFixed(2)+' ms');
+}
 let state=99;
 const rand=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
 for(const step of [1,.5,.25,1/3]) for(const scope of ['track','selection','all']){

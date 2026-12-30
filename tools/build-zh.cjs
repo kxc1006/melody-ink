@@ -5,7 +5,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
-const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
 
 // Keep a short preview of every actual drum, at 11 kHz with square-root
 // companding. Use the regular PCM player and retain full quality on bank load.

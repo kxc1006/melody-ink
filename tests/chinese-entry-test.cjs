@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const html = fs.readFileSync('zh/index.html','utf8');
+const html = fs.readFileSync('zh/index.html','utf8').replace(/\r\n/g, '\n');
 const {build} = require('../tools/build-zh.cjs');
 assert.equal(html === build(), true, 'Run node tools/build-zh.cjs to update the Chinese page');
 assert.match(html, /lang="zh-CN" data-tutorial/);

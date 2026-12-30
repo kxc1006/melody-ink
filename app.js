@@ -2505,7 +2505,60 @@ function versionDialog(){
 bind('history',versionDialog);
 
 function library(){
-  modal(tr('我的作品','Projects'),'<button id="addSong" class="primary">＋ '+tr('新建空白旋律','New melody')+'</button><p>'+tr('自动保存在当前浏览器。清理数据前，请先导出重要的旋律。','Projects save automatically in this browser. Export any melodies you want to keep before clearing browser data.')+'</p><div id="list"></div>');
+  modal(tr('我的作品','Projects'),
+    '<button id="addSong" class="primary">＋ '+tr('新建空白旋律','New melody')+'</button>'+
+    '<div class="pair projectFiles"><button id="saveProject">'+tr('下载当前工程','Save project')+'</button>'+
+    '<button id="openProject">'+tr('导入为新作品','Import a copy')+'</button></div>'+
+    '<input type="file" hidden id="projectFile" accept=".json,application/json">'+
+    '<p id="projectStatus" role="status">'+tr('工程文件仅包含当前稿，不含历史版本。','Project files contain the current draft, not its version history.')+'</p><div id="list"></div>');
+  const fileInput=$('projectFile'),status=$('projectStatus');
+  bind('saveProject',()=>{
+    const raw=Versions.projectFile(song);
+    const blob=new Blob([raw],{type:'application/json'});
+    try{
+      if(blob.size>Versions.maxBytes)throw Error();
+      Versions.readProject(raw,toneNames,scales);
+    }catch{
+      status.textContent=tr('当前作品超出工程文件限制，请保留浏览器数据。','Draft exceeds project limits. Keep your browser data.');
+      return;
+    }
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(blob);
+    link.download=song.title.replace(/[\\/:*?"<>|]/g,'_')+'.melody.json';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),45000);
+  });
+  bind('openProject',()=>fileInput.click());
+  fileInput.onchange=async()=>{
+    const file=fileInput.files[0];
+    if(!file)return;
+    fileInput.value='';
+    let draft;
+    try{
+      if(file.size>Versions.maxBytes)throw Error();
+      draft=Versions.readProject(await file.text(),toneNames,scales);
+    }catch{
+      status.textContent=tr('请选择有效的音迹工程文件（最大 2 MiB）。','Select a valid Melody Ink project (up to 2 MiB).');
+      return;
+    }
+    if(!fileInput.isConnected||!md.open||inTutorial)return;
+    const imported={...draft,id:idOf(),modified:Date.now()};
+    if(shelf.some(s=>s.title===draft.title)){
+      let i=1;
+      do{imported.title=draft.title.slice(0,140)+tr(' · 副本 ',' · Copy ')+i++}
+      while(shelf.some(s=>s.title===imported.title));
+    }
+    // Check the complete shelf fits before switching away from the current draft.
+    try{
+      localStorage.setItem(KEY,JSON.stringify({shelf:[imported,...shelf],active:imported.id,names:showNames}));
+    }catch{
+      status.textContent=tr('空间不足，未导入。现有作品不变。','Storage full. Nothing was imported or replaced.');
+      return;
+    }
+    close();
+    changeTrack(imported);
+    notice(tr('已导入为新作品','Imported as a new project'));
+  };
   bind('addSong',()=>{close();blank()});
   for(const s of [...shelf,example]){
     const row=document.createElement('div');row.className='folderRow';
